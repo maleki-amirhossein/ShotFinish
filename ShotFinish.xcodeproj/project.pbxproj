@@ -7,15 +7,19 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		B00000000000000000000008 = {isa = PBXBuildFile; fileRef = B00000000000000000000001; };
-		B00000000000000000000009 = {isa = PBXBuildFile; fileRef = B00000000000000000000002; };
+		C00000000000000000000001 /* ScreenshotRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000003; };
+		C00000000000000000000002 /* ScreenshotRendererTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000004; };
+		B00000000000000000000008 /* ShotFinish/SelectionGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000001 /* ShotFinish/SelectionGeometry.swift */; };
+		B00000000000000000000009 /* SelectionGeometryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000002 /* SelectionGeometryTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
-		B00000000000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShotFinish/SelectionGeometry.swift; sourceTree = SOURCE_ROOT; };
-		B00000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SelectionGeometryTests.swift; sourceTree = "<group>"; };
-		B00000000000000000000003 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = ShotFinishTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		C00000000000000000000003 /* ScreenshotRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShotFinish/ScreenshotRenderer.swift; sourceTree = SOURCE_ROOT; };
+		C00000000000000000000004 /* ScreenshotRendererTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenshotRendererTests.swift; sourceTree = "<group>"; };
 		A10000000000000000000001 /* ShotFinish.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ShotFinish.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B00000000000000000000001 /* ShotFinish/SelectionGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShotFinish/SelectionGeometry.swift; sourceTree = SOURCE_ROOT; };
+		B00000000000000000000002 /* SelectionGeometryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SelectionGeometryTests.swift; sourceTree = "<group>"; };
+		B00000000000000000000003 /* ShotFinishTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = ShotFinishTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -37,12 +41,6 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-		B00000000000000000000004 /* ShotFinishTests */ = {
-			isa = PBXGroup;
-			children = (B00000000000000000000002, B00000000000000000000001);
-			path = ShotFinishTests;
-			sourceTree = "<group>";
-		};
 		A10000000000000000000004 = {
 			isa = PBXGroup;
 			children = (
@@ -61,20 +59,20 @@
 			name = Products;
 			sourceTree = "<group>";
 		};
+		B00000000000000000000004 /* ShotFinishTests */ = {
+			isa = PBXGroup;
+			children = (
+				B00000000000000000000002 /* SelectionGeometryTests.swift */,
+				C00000000000000000000004 /* ScreenshotRendererTests.swift */,
+				C00000000000000000000003 /* ScreenshotRenderer.swift */,
+				B00000000000000000000001 /* ShotFinish/SelectionGeometry.swift */,
+			);
+			path = ShotFinishTests;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		B00000000000000000000005 /* ShotFinishTests */ = {
-			isa = PBXNativeTarget;
-			buildConfigurationList = B00000000000000000000006;
-			buildPhases = (B00000000000000000000007);
-			buildRules = ();
-			dependencies = ();
-			name = ShotFinishTests;
-			productName = ShotFinishTests;
-			productReference = B00000000000000000000003;
-			productType = "com.apple.product-type.bundle.unit-test";
-		};
 		A10000000000000000000006 /* ShotFinish */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = A10000000000000000000007 /* Build configuration list for PBXNativeTarget "ShotFinish" */;
@@ -94,6 +92,21 @@
 			productName = ShotFinish;
 			productReference = A10000000000000000000001 /* ShotFinish.app */;
 			productType = "com.apple.product-type.application";
+		};
+		B00000000000000000000005 /* ShotFinishTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B00000000000000000000006 /* Build configuration list for PBXNativeTarget "ShotFinishTests" */;
+			buildPhases = (
+				B00000000000000000000007 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ShotFinishTests;
+			productName = ShotFinishTests;
+			productReference = B00000000000000000000003 /* ShotFinishTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
 		};
 /* End PBXNativeTarget section */
 
@@ -139,12 +152,6 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		B00000000000000000000007 /* Sources */ = {
-			isa = PBXSourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (B00000000000000000000008, B00000000000000000000009);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 		A10000000000000000000008 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -152,29 +159,20 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B00000000000000000000007 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B00000000000000000000008 /* ShotFinish/SelectionGeometry.swift in Sources */,
+				B00000000000000000000009 /* SelectionGeometryTests.swift in Sources */,
+				C00000000000000000000001 /* ScreenshotRenderer.swift in Sources */,
+				C00000000000000000000002 /* ScreenshotRendererTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin XCBuildConfiguration section */
-		B0000000000000000000000A /* Debug */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				CODE_SIGN_IDENTITY = "-";
-				GENERATE_INFOPLIST_FILE = YES;
-				PRODUCT_BUNDLE_IDENTIFIER = local.shotfinish.tests;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-			};
-			name = Debug;
-		};
-		B0000000000000000000000B /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				CODE_SIGN_IDENTITY = "-";
-				GENERATE_INFOPLIST_FILE = YES;
-				PRODUCT_BUNDLE_IDENTIFIER = local.shotfinish.tests;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-			};
-			name = Release;
-		};
 		A1000000000000000000000C /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -233,15 +231,29 @@
 			};
 			name = Release;
 		};
+		B0000000000000000000000A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = local.shotfinish.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Debug;
+		};
+		B0000000000000000000000B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = local.shotfinish.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		B00000000000000000000006 = {
-			isa = XCConfigurationList;
-			buildConfigurations = (B0000000000000000000000A, B0000000000000000000000B);
-			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
-		};
 		A10000000000000000000007 /* Build configuration list for PBXNativeTarget "ShotFinish" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -256,6 +268,15 @@
 			buildConfigurations = (
 				A1000000000000000000000C /* Debug */,
 				A1000000000000000000000D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B00000000000000000000006 /* Build configuration list for PBXNativeTarget "ShotFinishTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B0000000000000000000000A /* Debug */,
+				B0000000000000000000000B /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

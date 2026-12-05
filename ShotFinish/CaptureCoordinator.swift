@@ -5,7 +5,7 @@ import ScreenCaptureKit
 @MainActor
 final class CaptureCoordinator {
     private let permission = ScreenCapturePermission()
-    private let preview = CapturePreviewWindow()
+    private let editors = EditorWindows()
     private let logger = Logger(subsystem: "local.shotfinish", category: "Capture")
     private var requestID: UUID?
     private var overlay: SelectionPanel?
@@ -69,8 +69,8 @@ final class CaptureCoordinator {
         case .failed:
             showError("Couldn’t select that area. Choose Capture Area and try again.")
         case .selected(let image):
-            preview.show(image)
-            logger.info("Opened a region preview")
+            editors.show(image)
+            logger.info("Opened the screenshot editor")
         }
     }
 
