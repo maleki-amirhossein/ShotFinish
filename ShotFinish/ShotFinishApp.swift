@@ -1,90 +1,101 @@
 import AppKit
-import Combine
-import OSLog
-import ScreenCaptureKit
 import SwiftUI
 
 @main
-struct ShotFinishApp: App {
-    @StateObject private var capture = CaptureCoordinator()
+@MainActor
+final class ShotFinishApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    static func main() {
+        let app = NSApplication.shared
+        let delegate = ShotFinishApp()
+        app.delegate = delegate
+        withExtendedLifetime(delegate) { app.run() }
+    }
 
-    var body: some Scene {
-        #if DEBUG
-        Window("ShotFinish", id: "capture-proof") {
-            VStack(spacing: 12) {
-                Text("Capture the screen under the pointer.")
-                Button("Capture Area") {
-                    capture.requestCapture()
-                }
-                .disabled(capture.isCapturing)
-            }
-            .padding(24)
+    private let capture = CaptureCoordinator()
+    private let shortcut = GlobalShortcut()
+    private let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    private var menuScreen: NSScreen?
+    private var settings: NSWindow?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        status.button?.image = NSImage(systemSymbolName: "camera.viewfinder", accessibilityDescription: "ShotFinish")
+        status.button?.setAccessibilityLabel("ShotFinish")
+        status.button?.toolTip = "ShotFinish"
+
+        status.menu = makeMenu()
+
+        let mainMenu = NSMenu()
+        mainMenu.addItem(withTitle: "ShotFinish", action: nil, keyEquivalent: "").submenu = makeMenu()
+        let windowMenu = NSMenu(title: "Window")
+        windowMenu.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        mainMenu.addItem(withTitle: "Window", action: nil, keyEquivalent: "").submenu = windowMenu
+        NSApp.mainMenu = mainMenu
+        NSApp.windowsMenu = windowMenu
+
+        shortcut.start { [weak self] in
+            self?.capture.request(on: NSScreen.underPointer)
         }
-        .windowResizability(.contentSize)
-        #endif
+        NotificationCenter.default.addObserver(self, selector: #selector(displaysChanged),
+            name: NSApplication.didChangeScreenParametersNotification, object: nil)
+    }
 
-        MenuBarExtra("ShotFinish", systemImage: "camera.viewfinder") {
-            Button("Capture Area") {
-                capture.requestCapture()
-            }
-            .disabled(capture.isCapturing)
+    private func makeMenu() -> NSMenu {
+        let menu = NSMenu(title: "ShotFinish")
+        menu.delegate = self
+        menu.autoenablesItems = false
+        menu.addItem(withTitle: "Capture Area", action: #selector(captureFromMenu), keyEquivalent: "").target = self
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "Settings…", action: #selector(showSettings), keyEquivalent: ",").target = self
+        menu.addItem(withTitle: "Quit ShotFinish", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q").target = NSApp
+        return menu
+    }
 
-            Divider()
+    func menuWillOpen(_ menu: NSMenu) {
+        menuScreen = menu === status.menu ? status.button?.window?.screen : NSScreen.main
+        guard let captureItem = menu.items.first else { return }
+        captureItem.isEnabled = !capture.isBusy
+        captureItem.title = shortcut.active.map { "Capture Area    \($0.label)" } ?? "Capture Area"
+    }
 
-            Button("Quit ShotFinish") {
-                NSApp.terminate(nil)
-            }
-            .keyboardShortcut("q")
+    @objc private func captureFromMenu() {
+        capture.request(on: menuScreen ?? NSScreen.underPointer)
+    }
+
+    @objc private func displaysChanged() {
+        menuScreen = nil
+        capture.displayConfigurationChanged()
+    }
+
+    @objc private func showSettings() {
+        if settings == nil {
+            let window = NSWindow(contentViewController: NSHostingController(rootView: ShortcutSettings(shortcut: shortcut)))
+            window.title = "ShotFinish Settings"
+            window.styleMask = [.titled, .closable]
+            window.isReleasedWhenClosed = false
+            window.center()
+            settings = window
         }
-        .menuBarExtraStyle(.menu)
+        NSApp.activate()
+        settings?.makeKeyAndOrderFront(nil)
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        if !hasVisibleWindows { showSettings() }
+        return true
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        shortcut.stop()
     }
 }
 
-@MainActor
-final class CaptureCoordinator: ObservableObject {
-    @Published private(set) var isCapturing = false
-
-    private let permission = ScreenCapturePermission()
-    private let preview = CapturePreviewWindow()
-    private let logger = Logger(subsystem: "local.shotfinish", category: "Capture")
-
-    func requestCapture() {
-        guard !isCapturing else { return }
-        isCapturing = true
-
-        let pointer = NSEvent.mouseLocation
-        let screen = NSScreen.screens.first { $0.frame.contains(pointer) } ?? NSScreen.main
-        let displayID = screen?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID
-
-        // Let the menu close before presenting an alert or asking for a still.
-        Task {
-            defer { isCapturing = false }
-            logger.info("Capture requested")
-            guard permission.acquire() else { return }
-
-            do {
-                guard let displayID else { throw DisplayCaptureError.displayUnavailable }
-                let image = try await DisplayCapture.image(of: displayID)
-                preview.show(image)
-                logger.info("Opened a capture preview")
-            } catch {
-                if (error as? SCStreamError)?.code == .userDeclined || !permission.isGranted {
-                    permission.showSettingsHelp()
-                } else {
-                    logger.error("Screen capture failed")
-                    showCaptureError(error)
-                }
-            }
-        }
+extension NSScreen {
+    static var underPointer: NSScreen? {
+        let point = NSEvent.mouseLocation
+        return screens.first { $0.frame.contains(point) }
     }
 
-    private func showCaptureError(_ error: Error) {
-        let alert = NSAlert()
-        alert.messageText = "Couldn’t capture the screen"
-        alert.informativeText = (error as? DisplayCaptureError)?.errorDescription
-            ?? "Make sure your display is connected and awake, then choose Capture Area again."
-        alert.addButton(withTitle: "OK")
-        NSApp.activate()
-        alert.runModal()
+    var displayID: CGDirectDisplayID? {
+        deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID
     }
 }
