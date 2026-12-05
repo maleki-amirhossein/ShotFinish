@@ -49,13 +49,15 @@ final class SelectionPanel: NSPanel, NSWindowDelegate {
         let needsClose = completion != nil
         completion = nil
         delegate = nil
+        // AppKit may retain a detached view until a later event loop turn.
+        (contentView as? SelectionView)?.image = nil
         if needsClose { close() }
         contentView = nil
     }
 }
 
 private final class SelectionView: NSView {
-    private let image: CGImage
+    var image: CGImage?
     private var start: CGPoint?
     private var end = CGPoint.zero
     var finish: ((SelectionPanel.Result) -> Void)?
@@ -74,7 +76,7 @@ private final class SelectionView: NSView {
     override func resetCursorRects() { addCursorRect(bounds, cursor: .crosshair) }
 
     private var pixels: CGRect? {
-        guard let start else { return nil }
+        guard let start, let image else { return nil }
         return SelectionGeometry.pixels(from: start, to: end, bounds: bounds,
                                         imageSize: CGSize(width: image.width, height: image.height))
     }
@@ -97,7 +99,7 @@ private final class SelectionView: NSView {
 
     override func mouseUp(with event: NSEvent) {
         end = convert(event.locationInWindow, from: nil)
-        guard let rect = pixels else {
+        guard let image, let rect = pixels else {
             start = nil
             needsDisplay = true
             return
@@ -120,7 +122,7 @@ private final class SelectionView: NSView {
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        guard let context = NSGraphicsContext.current?.cgContext else { return }
+        guard let image, let context = NSGraphicsContext.current?.cgContext else { return }
         context.draw(image, in: bounds)
         let shade = NSBezierPath(rect: bounds)
         shade.windingRule = .evenOdd

@@ -41,15 +41,20 @@ final class GlobalShortcut: ObservableObject {
     @Published private(set) var recording = false
     @Published private(set) var message: String?
     private let preference = "captureShortcut"
+    private let defaults: UserDefaults
     private var handler: EventHandlerRef?
     private var registration: EventHotKeyRef?
     private var monitor: Any?
     private var action: (() -> Void)?
     private var saved: CaptureShortcut = .initial
 
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+    }
+
     func start(action: @escaping () -> Void) {
         self.action = action
-        if let data = UserDefaults.standard.data(forKey: preference),
+        if let data = defaults.data(forKey: preference),
            let stored = try? JSONDecoder().decode(CaptureShortcut.self, from: data) {
             saved = stored
         }
@@ -97,7 +102,7 @@ final class GlobalShortcut: ObservableObject {
             return
         }
         saved = shortcut
-        UserDefaults.standard.set(try? JSONEncoder().encode(shortcut), forKey: preference)
+        defaults.set(try? JSONEncoder().encode(shortcut), forKey: preference)
         message = nil
     }
 

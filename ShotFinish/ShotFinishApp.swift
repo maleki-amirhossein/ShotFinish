@@ -44,6 +44,22 @@ final class ShotFinishApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NSApp.mainMenu = mainMenu
         NSApp.windowsMenu = windowMenu
 
+        #if DEBUG
+        // Drive the real editors without reading the display or registering a global shortcut.
+        if CommandLine.arguments.contains("--ui-test-editors") {
+            guard let bitmap = CGContext(data: nil, width: 800, height: 500, bitsPerComponent: 8,
+                                         bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                         bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return }
+            bitmap.setFillColor(CGColor(red: 0.2, green: 0.4, blue: 0.7, alpha: 1))
+            bitmap.fill(CGRect(x: 0, y: 0, width: 800, height: 500))
+            if let image = bitmap.makeImage() {
+                capture.editors.show(image)
+                capture.editors.show(image)
+            }
+            return
+        }
+        #endif
+
         shortcut.start { [weak self] in
             self?.capture.request(on: NSScreen.underPointer)
         }

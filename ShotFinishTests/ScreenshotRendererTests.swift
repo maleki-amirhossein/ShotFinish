@@ -128,3 +128,61 @@ struct ScreenshotRendererTests {
         #expect(!second.history.canUndo)
     }
 }
+
+extension ScreenshotRendererTests {
+    @Test func failedWriteCanBeRetriedWithoutChangingThePNG() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let renderer = ScreenshotRenderer()
+        let shot = try fixture()
+        // A regular file cannot contain a child, even when the tests run with elevated permissions.
+        let blocker = directory.appendingPathComponent("file")
+        try Data([42]).write(to: blocker)
+        await #expect(throws: (any Error).self) {
+            try await renderer.save(shot, to: blocker.appendingPathComponent("invalid.png"))
+        }
+        #expect(try Data(contentsOf: blocker) == Data([42]))
+        let destination = directory.appendingPathComponent("retry.png")
+        try await renderer.save(shot, to: destination)
+        let expected = try await renderer.render(shot)
+        let file = try #require(CGImageSourceCreateWithURL(destination as CFURL, nil))
+        let actual = try #require(CGImageSourceCreateImageAtIndex(file, 0, nil))
+        #expect(actual.width == expected.width && actual.height == expected.height)
+        #expect(try pixel(actual, 448, 298) == pixel(expected, 448, 298))
+    }
+
+    @Test func largeCaptureUsesBoundedPreviewAndFullSizeExport() async throws {
+        let context = try #require(CGContext(data: nil, width: 3840, height: 2160, bitsPerComponent: 8,
+                                             bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                             bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+        let shot = Screenshot(source: try #require(context.makeImage()))
+        let renderer = ScreenshotRenderer()
+        let preview = try await renderer.render(shot, maxDimension: 984)
+        #expect(preview.width == 984 && preview.height == 564)
+        let data = try await renderer.png(shot)
+        let source = try #require(CGImageSourceCreateWithData(data as CFData, nil))
+        let output = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        #expect(output.width == 3936 && output.height == 2256)
+    }
+
+    @MainActor
+    @Test func cancelledSelectionReleasesImageAndIgnoresFurtherDismissals() throws {
+        _ = NSApplication.shared
+        let screen = try #require(NSScreen.main)
+        var cancellations = 0
+        var image: CGImage? = try autoreleasepool { try fixture().source }
+        weak var retainedImage = image
+        let panel = SelectionPanel(screen: screen, image: try #require(image)) { result in
+            if case .cancelled = result { cancellations += 1 }
+        }
+        image = nil
+        #expect(retainedImage != nil)
+        panel.cancelOperation(nil)
+        panel.dismiss()
+        panel.cancelOperation(nil)
+        #expect(cancellations == 1)
+        #expect(panel.contentView == nil)
+        #expect(retainedImage == nil)
+    }
+}
