@@ -4,7 +4,7 @@
 
 - `ShotFinish` is the working name for a native macOS menu bar app. The first release is in English and covers a single workflow: capture a rectangular area, open a styled preview, and copy or save a PNG. A user who accepts the default styling can copy immediately.
 - The supplied `shotfinish-implementation-plan.md` contains the detailed product scope, phase exit criteria, and acceptance checks. It and the two SVG source files were supplied from `~/Desktop/`.
-- The plan identifies `project/PopupTest.xcodeproj` and `project/PopupTest/PopupTestApp.swift` as the starting prototype. They were absent when this file was written. Verify the available Xcode project and scheme before selecting a starting point. If the prototype is supplied, use it as the starting point and retire its demo alert from the product build.
+- The project starts from `ShotFinish.xcodeproj` with the shared `ShotFinish` scheme. The `PopupTest` prototype referenced in the plan was unavailable in this workspace.
 - Use Xcode, Swift 6, SwiftUI, and AppKit. macOS 14.0 is the planned minimum. Use a shared product scheme. Keep video, scrolling and multi-display capture, cloud features, saved project history, and other export formats outside the first release.
 
 ## Implementation priorities
