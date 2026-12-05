@@ -1,96 +1,53 @@
 import AppKit
 import SwiftUI
-import UniformTypeIdentifiers
 
 @MainActor
 final class EditorWindows: NSObject, NSWindowDelegate {
-    private var windows: Set<NSWindow> = []
+    private var windows: [NSWindow: EditorModel] = [:]
+    private var nextNumber = 1
 
     func show(_ image: CGImage) {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 980, height: 620),
                               styleMask: [.titled, .closable, .miniaturizable, .resizable],
                               backing: .buffered, defer: false)
-        window.title = "ShotFinish"
-        window.contentMinSize = NSSize(width: 680, height: 440)
+        window.title = "ShotFinish \(nextNumber)"
+        nextNumber += 1
+        window.contentMinSize = NSSize(width: 800, height: 490)
         window.isReleasedWhenClosed = false
         window.delegate = self
         let editor = EditorModel(image: image, window: window)
         window.contentView = NSHostingView(rootView: ScreenshotEditor(editor: editor))
         window.center()
-        if let previous = NSApp.keyWindow, windows.contains(previous) {
+        if let previous = NSApp.orderedWindows.first(where: { windows[$0] != nil }) {
             window.cascadeTopLeft(from: NSPoint(x: previous.frame.minX + 22, y: previous.frame.maxY - 22))
         }
-        windows.insert(window)
+        windows[window] = editor
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
     }
 
     func windowWillClose(_ notification: Notification) {
-        if let window = notification.object as? NSWindow { windows.remove(window) }
-    }
-}
-
-@MainActor
-final class EditorModel: ObservableObject {
-    @Published var shot: Screenshot
-    @Published private(set) var exporting = false
-    @Published private(set) var confirmation: String?
-    @Published var errorMessage: String?
-    private weak var window: NSWindow?
-    private var confirmationTask: Task<Void, Never>?
-
-    init(image: CGImage, window: NSWindow) {
-        shot = Screenshot(source: image)
-        self.window = window
+        if let window = notification.object as? NSWindow { windows[window] = nil }
     }
 
-    func save() {
-        guard let window, !exporting, window.attachedSheet == nil else { return }
-        let panel = NSSavePanel()
-        panel.allowedContentTypes = [.png]
-        panel.canCreateDirectories = true
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd 'at' HH.mm.ss"
-        panel.nameFieldStringValue = "Screenshot \(formatter.string(from: Date())).png"
-        panel.beginSheetModal(for: window) { [weak self] response in
-            guard response == .OK, let url = panel.url else { return }
-            self?.export(to: url)
-        }
+    func windowWillReturnUndoManager(_ window: NSWindow) -> UndoManager? {
+        windows[window]?.history
     }
 
-    func copy() {
-        export(to: nil)
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        guard let editor = windows[sender] else { return true }
+        if editor.exporting || sender.attachedSheet != nil { return false }
+        guard editor.hasChanges else { return true }
+        sender.makeKeyAndOrderFront(nil)
+        let alert = NSAlert()
+        alert.messageText = "Discard changes to \(sender.title)?"
+        alert.informativeText = "Copy or save the image before closing to keep your edits."
+        alert.addButton(withTitle: "Keep Editing")
+        alert.addButton(withTitle: "Discard").hasDestructiveAction = true
+        return alert.runModal() == .alertSecondButtonReturn
     }
 
-    private func export(to url: URL?) {
-        guard !exporting else { return }
-        exporting = true
-        confirmationTask?.cancel()
-        confirmation = nil
-        let snapshot = shot
-        Task {
-            defer { exporting = false }
-            do {
-                if let url {
-                    try await ScreenshotRenderer.shared.save(snapshot, to: url)
-                    confirmation = "PNG saved"
-                } else {
-                    let data = try await ScreenshotRenderer.shared.png(snapshot)
-                    let item = NSPasteboardItem()
-                    guard item.setData(data, forType: .png) else { throw RenderError.clipboard }
-                    let pasteboard = NSPasteboard.general
-                    pasteboard.clearContents()
-                    guard pasteboard.writeObjects([item]) else { throw RenderError.clipboard }
-                    confirmation = "Image copied"
-                }
-                confirmationTask = Task { [weak self] in
-                    do { try await Task.sleep(for: .seconds(2)) } catch { return }
-                    self?.confirmation = nil
-                }
-            } catch {
-                errorMessage = error.localizedDescription
-            }
-        }
+    func canQuit() -> Bool {
+        Array(windows.keys).allSatisfy { windowShouldClose($0) }
     }
 }

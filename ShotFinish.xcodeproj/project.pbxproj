@@ -7,19 +7,23 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		C00000000000000000000001 /* ScreenshotRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000003; };
-		C00000000000000000000002 /* ScreenshotRendererTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000004; };
+		D00000000000000000000001 /* Annotation.swift in Sources */ = {isa = PBXBuildFile; fileRef = D00000000000000000000002; };
+		E00000000000000000000001 /* EditorModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = E00000000000000000000002; };
 		B00000000000000000000008 /* ShotFinish/SelectionGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000001 /* ShotFinish/SelectionGeometry.swift */; };
 		B00000000000000000000009 /* SelectionGeometryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000002 /* SelectionGeometryTests.swift */; };
+		C00000000000000000000001 /* ShotFinish/ScreenshotRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000003 /* ShotFinish/ScreenshotRenderer.swift */; };
+		C00000000000000000000002 /* ScreenshotRendererTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000004 /* ScreenshotRendererTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
-		C00000000000000000000003 /* ScreenshotRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShotFinish/ScreenshotRenderer.swift; sourceTree = SOURCE_ROOT; };
-		C00000000000000000000004 /* ScreenshotRendererTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenshotRendererTests.swift; sourceTree = "<group>"; };
+		D00000000000000000000002 /* Annotation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShotFinish/Annotation.swift; sourceTree = SOURCE_ROOT; };
+		E00000000000000000000002 /* EditorModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShotFinish/EditorModel.swift; sourceTree = SOURCE_ROOT; };
 		A10000000000000000000001 /* ShotFinish.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ShotFinish.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B00000000000000000000001 /* ShotFinish/SelectionGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShotFinish/SelectionGeometry.swift; sourceTree = SOURCE_ROOT; };
 		B00000000000000000000002 /* SelectionGeometryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SelectionGeometryTests.swift; sourceTree = "<group>"; };
 		B00000000000000000000003 /* ShotFinishTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = ShotFinishTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		C00000000000000000000003 /* ShotFinish/ScreenshotRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShotFinish/ScreenshotRenderer.swift; sourceTree = SOURCE_ROOT; };
+		C00000000000000000000004 /* ScreenshotRendererTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenshotRendererTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -64,7 +68,9 @@
 			children = (
 				B00000000000000000000002 /* SelectionGeometryTests.swift */,
 				C00000000000000000000004 /* ScreenshotRendererTests.swift */,
-				C00000000000000000000003 /* ScreenshotRenderer.swift */,
+				C00000000000000000000003 /* ShotFinish/ScreenshotRenderer.swift */,
+				D00000000000000000000002 /* Annotation.swift */,
+				E00000000000000000000002 /* EditorModel.swift */,
 				B00000000000000000000001 /* ShotFinish/SelectionGeometry.swift */,
 			);
 			path = ShotFinishTests;
@@ -165,7 +171,9 @@
 			files = (
 				B00000000000000000000008 /* ShotFinish/SelectionGeometry.swift in Sources */,
 				B00000000000000000000009 /* SelectionGeometryTests.swift in Sources */,
-				C00000000000000000000001 /* ScreenshotRenderer.swift in Sources */,
+				C00000000000000000000001 /* ShotFinish/ScreenshotRenderer.swift in Sources */,
+				D00000000000000000000001 /* Annotation.swift in Sources */,
+				E00000000000000000000001 /* EditorModel.swift in Sources */,
 				C00000000000000000000002 /* ScreenshotRendererTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -204,6 +212,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_IDENTITY = "-";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -219,6 +228,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_IDENTITY = "-";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_HARDENED_RUNTIME = YES;

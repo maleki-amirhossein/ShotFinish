@@ -3,7 +3,7 @@
 ## Project context
 
 - `ShotFinish` is the working name for a native macOS menu bar app. The first release is in English and covers a single workflow: capture a rectangular area, open a styled preview, and copy or save a PNG. A user who accepts the default styling can copy immediately.
-- The supplied `shotfinish-implementation-plan.md` contains the detailed product scope, phase exit criteria, and acceptance checks. It and the two SVG source files were supplied from `~/Desktop/`.
+- The supplied `~/Desktop/shotfinish-implementation-plan.md` contains the detailed product scope, phase exit criteria, and acceptance checks. Both original SVGs are now in the repository.
 - The project starts from `ShotFinish.xcodeproj` with the shared `ShotFinish` scheme. The `PopupTest` prototype referenced in the plan was unavailable in this workspace.
 - Use Xcode, Swift 6, SwiftUI, and AppKit. macOS 14.0 is the planned minimum. Use a shared product scheme. Keep video, scrolling and multi-display capture, cloud features, saved project history, and other export formats outside the first release.
 
@@ -24,8 +24,8 @@
 
 ## Brand assets
 
-- Use the supplied `layered-screens-app-icon.svg` as the source for the Xcode app icon catalog. It uses graphite `#202528` and lime `#E3F859`.
-- Use the supplied `layered-screens-logo.svg` as the source for a monochrome menu bar template image so macOS can tint it. Preserve its transparent exterior and pointer cutout. Verify that the cutout and the gap between frames read at Retina menu bar size in light and dark appearances.
+- Use `Artwork/layered-screens-app-icon.svg` as the source for the Xcode app icon catalog. It uses graphite `#202528` and lime `#E3F859`.
+- Keep `ShotFinish/Assets.xcassets/StatusMark.imageset/layered-screens-logo.svg` as a monochrome menu bar template image so macOS can tint it. Preserve its transparent exterior and pointer cutout. Verify that the cutout and the gap between frames read at Retina menu bar size in light and dark appearances.
 
 ## Verification and release
 

@@ -28,9 +28,19 @@ struct ScreenshotStyle: Equatable, Sendable {
     var shadow = 25
 }
 
+struct Edits: Equatable, Sendable {
+    var style = ScreenshotStyle()
+    var annotations: [Annotation] = []
+}
+
 struct Screenshot: Sendable {
     let source: CGImage
-    var style = ScreenshotStyle()
+    var edits = Edits()
+    var style: ScreenshotStyle {
+        get { edits.style }
+        set { edits.style = newValue }
+    }
+    var sourceSize: CGSize { CGSize(width: source.width, height: source.height) }
 
     var width: Int { source.width + 2 * style.padding }
     var height: Int { source.height + 2 * style.padding }
@@ -97,6 +107,11 @@ actor ScreenshotRenderer {
         context.clip()
         context.interpolationQuality = .high
         context.draw(shot.source, in: rect)
+        context.translateBy(x: rect.minX, y: rect.maxY)
+        context.scaleBy(x: 1, y: -1)
+        for annotation in shot.edits.annotations {
+            annotation.draw(in: context, size: shot.sourceSize)
+        }
         guard let image = context.makeImage() else { throw RenderError.allocation }
         return image
     }

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="246" height="180" viewBox="0 0 246 180" role="img" aria-labelledby="title">
+  <title id="title">Layered Screens monochrome logo</title>
+  <g fill="#323231">
+    <path id="back-frame" d="
+      M39 5 H153 C171 5 185 19 185 37 V40 H83
+      C62 40 45 57 45 78 V130 H38 C20 130 5 115 5 97 V38
+      C5 20 20 5 39 5 Z"/>
+    <path id="front-frame-with-cursor" fill-rule="evenodd" d="
+      M87 53 H211 C228 53 241 66 241 82 V146
+      C241 163 228 175 211 175 H87 C71 175 58 162 58 146 V82
+      C58 66 71 53 87 53 Z
+      M178 72.5 L213.2 94.2 Q216 95.8 212.7 97 L201 99.3
+      L214.1 118.1 Q215.7 120.5 213.3 122 L207.4 126.4
+      Q205.5 128 203.8 125.8 L191 106 L183 115.3 Q180 118.4 179.4 114
+      L175.5 74.4 Q175 71 178 72.5 Z"/>
+  </g>
+</svg>

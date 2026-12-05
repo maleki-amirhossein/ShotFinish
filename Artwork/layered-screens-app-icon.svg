@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 754 754" role="img" aria-labelledby="title">
+  <title id="title">Layered Screens app icon</title>
+  <path id="tile" fill="#202528" d="
+    M176 1 H578 C678 1 754 79 754 182 V570
+    C754 674 678 752 578 752 H176 C75 752 0 674 0 570 V182
+    C0 79 75 1 176 1 Z"/>
+  <g fill="#E3F859">
+    <path id="back-frame" d="
+      M186 190 H460 C497 190 527 220 527 258 V276 H292
+      C246 276 209.5 312 209.5 355 V477 H188
+      C148 477 116 446 116 407 V263 C116 223 147 190 186 190 Z"/>
+    <path id="front-frame-with-cursor" fill-rule="evenodd" d="
+      M300 302 H570 C606 302 635 331 635 367 V509
+      C635 545 606 575 570 575 H300 C264 575 235 545 235 509 V367
+      C235 331 264 302 300 302 Z
+      M512 339 L580 381 Q585 384 580 388 L556.5 393 L581 427
+      Q584 431 580 434 L569 442 Q566 445 563 441 L537.5 405.5
+      L522 422.5 Q516 427 515 421 L507 343 Q506 337 512 339 Z"/>
+  </g>
+</svg>

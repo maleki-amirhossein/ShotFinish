@@ -18,7 +18,10 @@ final class ShotFinishApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var settings: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        status.button?.image = NSImage(systemSymbolName: "camera.viewfinder", accessibilityDescription: "ShotFinish")
+        let mark = NSImage(named: "StatusMark")
+        mark?.size = NSSize(width: 24.6, height: 18)
+        mark?.isTemplate = true
+        status.button?.image = mark
         status.button?.setAccessibilityLabel("ShotFinish")
         status.button?.toolTip = "ShotFinish"
 
@@ -26,6 +29,15 @@ final class ShotFinishApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         let mainMenu = NSMenu()
         mainMenu.addItem(withTitle: "ShotFinish", action: nil, keyEquivalent: "").submenu = makeMenu()
+        let edit = NSMenu(title: "Edit")
+        edit.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
+        edit.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "Z")
+        edit.addItem(.separator())
+        edit.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        mainMenu.addItem(withTitle: "Edit", action: nil, keyEquivalent: "").submenu = edit
         let windowMenu = NSMenu(title: "Window")
         windowMenu.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         mainMenu.addItem(withTitle: "Window", action: nil, keyEquivalent: "").submenu = windowMenu
@@ -82,6 +94,10 @@ final class ShotFinishApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
         if !hasVisibleWindows { showSettings() }
         return true
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        capture.editors.canQuit() ? .terminateNow : .terminateCancel
     }
 
     func applicationWillTerminate(_ notification: Notification) {

@@ -1,3 +1,4 @@
+import AppKit
 import CoreGraphics
 import Foundation
 import ImageIO
@@ -65,5 +66,65 @@ struct ScreenshotRendererTests {
         let output = try await ScreenshotRenderer().render(shot)
         #expect(output.width == 800 && output.height == 500)
         #expect(try pixel(output, 0, 0) == [255, 0, 0, 255])
+    }
+
+    @Test func annotationsFollowSourcePixelsInPreviewAndPNG() async throws {
+        var shot = try fixture()
+        shot.edits.annotations = [
+            Annotation(.arrow(CGPoint(x: 50, y: 80), CGPoint(x: 350, y: 80))),
+            Annotation(.text(CGPoint(x: 100, y: 200), "Test"))
+        ]
+        let renderer = ScreenshotRenderer()
+        for padding in [0, 48] {
+            shot.style.padding = padding
+            let preview = try await renderer.render(shot, maxDimension: shot.width / 2)
+            let data = try await renderer.png(shot)
+            let source = try #require(CGImageSourceCreateWithData(data as CFData, nil))
+            let png = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+            #expect(try pixel(png, padding + 160, padding + 80)[1] > 0)
+            #expect(try pixel(preview, (padding + 160) / 2, (padding + 80) / 2)[1] > 0)
+            #expect(try pixel(png, padding + 108, padding + 212)[0] < 100)
+            #expect(try pixel(preview, (padding + 108) / 2, (padding + 212) / 2)[0] < 100)
+        }
+    }
+
+    @Test func movingAndReshapingStayInsideTheCrop() {
+        let size = CGSize(width: 300, height: 180)
+        let arrow = Annotation(.arrow(CGPoint(x: 20, y: 30), CGPoint(x: 120, y: 30)))
+        #expect(arrow.hit(CGPoint(x: 70, y: 30), tolerance: 5, in: size) == .body)
+        let moved = arrow.moved(.body, by: CGSize(width: -100, height: 0), in: size)
+        #expect(moved.content == .arrow(CGPoint(x: 0, y: 30), CGPoint(x: 100, y: 30)))
+        let resized = moved.moved(.end, by: CGSize(width: 400, height: -200), in: size)
+        #expect(resized.content == .arrow(CGPoint(x: 0, y: 30), CGPoint(x: 300, y: 0)))
+        let label = Annotation(.text(.zero, "Label"))
+        let edge = label.moved(.body, by: size, in: size).bounds(in: size)
+        #expect(edge.maxX == size.width && edge.maxY == size.height)
+    }
+
+    @MainActor
+    @Test func historyGroupsDragsAndStaysLocalToEachEditor() throws {
+        _ = NSApplication.shared
+        let image = try fixture().source
+        let first = EditorModel(image: image, window: NSWindow())
+        let second = EditorModel(image: image, window: NSWindow())
+        first.beginAdjustment()
+        first.change { $0.style.padding = 60 }
+        first.change { $0.style.padding = 80 }
+        first.endAdjustment()
+        first.history.undo()
+        #expect(first.shot.style.padding == 48)
+        #expect(!first.hasChanges)
+        first.history.redo()
+        #expect(first.shot.style.padding == 80)
+        let label = Annotation(.text(.zero, "First"))
+        first.put(label)
+        first.put(Annotation(.text(.zero, "Edited"), id: label.id))
+        first.deleteSelection()
+        first.history.undo()
+        #expect(first.shot.edits.annotations.count == 1)
+        first.history.undo()
+        #expect(first.shot.edits.annotations == [label])
+        #expect(second.shot.edits == Edits())
+        #expect(!second.history.canUndo)
     }
 }

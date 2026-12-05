@@ -2,17 +2,25 @@ import SwiftUI
 
 struct ScreenshotEditor: View {
     @ObservedObject var editor: EditorModel
-    @State private var preview: CGImage?
-    @State private var previewError: String?
-
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
-                Text("\(editor.shot.width.formatted()) × \(editor.shot.height.formatted()) px")
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-                    .accessibilityLabel("Output size")
-                    .accessibilityValue("\(editor.shot.width) by \(editor.shot.height) pixels")
+                Picker("Tool", selection: $editor.tool) {
+                    Label("Select", systemImage: "cursorarrow").tag(EditorModel.Tool.select)
+                    Label("Arrow", systemImage: "arrow.up.right").tag(EditorModel.Tool.arrow)
+                    Label("Text", systemImage: "textformat").tag(EditorModel.Tool.text)
+                }
+                .labelsHidden()
+                .pickerStyle(.segmented)
+                .frame(width: 225)
+                Button { editor.history.undo() } label: { Image(systemName: "arrow.uturn.backward") }
+                    .accessibilityLabel("Undo")
+                    .help("Undo (⌘Z)")
+                    .disabled(!editor.history.canUndo)
+                Button { editor.history.redo() } label: { Image(systemName: "arrow.uturn.forward") }
+                    .accessibilityLabel("Redo")
+                    .help("Redo (⇧⌘Z)")
+                    .disabled(!editor.history.canRedo)
                 Spacer()
                 if editor.exporting {
                     ProgressView().controlSize(.small)
@@ -35,10 +43,38 @@ struct ScreenshotEditor: View {
             .padding(.vertical, 12)
             Divider()
             HStack(spacing: 0) {
-                canvas
+                AnnotationCanvas(editor: editor)
                 Divider()
-                StyleInspector(style: $editor.shot.style)
+                StyleInspector(style: Binding(get: { editor.shot.style }, set: { style in
+                    editor.change { $0.style = style }
+                }), adjusting: { active in
+                    if active { editor.beginAdjustment() } else { editor.endAdjustment() }
+                })
             }
+            Divider()
+            HStack(spacing: 12) {
+                Text("\(editor.shot.width.formatted()) × \(editor.shot.height.formatted()) px")
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel("Output size")
+                    .accessibilityValue("\(editor.shot.width) by \(editor.shot.height) pixels")
+                Spacer()
+                if editor.tool == .arrow {
+                    Text("Drag across the screenshot to draw an arrow.")
+                } else if editor.tool == .text {
+                    Text("Click the screenshot to place text.")
+                } else if let selected = editor.selected {
+                    if case let .text(point, _) = selected.content {
+                        Button("Edit Text…") { editor.editText(at: point, existing: selected) }
+                    } else {
+                        Text("Drag an endpoint to reshape the arrow.")
+                    }
+                    Button("Delete", action: editor.deleteSelection)
+                        .keyboardShortcut(.delete, modifiers: [])
+                }
+            }
+            .frame(height: 38)
+            .padding(.horizontal, 18)
         }
         .disabled(editor.exporting)
         .alert("Export failed", isPresented: Binding(
@@ -51,38 +87,11 @@ struct ScreenshotEditor: View {
         }
     }
 
-    private var canvas: some View {
-        let shot = editor.shot
-        return Group {
-            if let previewError {
-                Text(previewError)
-            } else if let preview {
-                Image(preview, scale: 1, label: Text("Styled screenshot"))
-                    .resizable()
-                    .scaledToFit()
-                    .shadow(color: .black.opacity(0.13), radius: 8, y: 3)
-            } else {
-                ProgressView("Preparing preview…")
-            }
-        }
-        .padding(32)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(nsColor: .underPageBackgroundColor))
-        .task(id: shot.style) {
-            do {
-                let result = try await ScreenshotRenderer.shared.render(shot, maxDimension: 2048)
-                try Task.checkCancellation()
-                preview = result
-                previewError = nil
-            } catch {
-                if !Task.isCancelled { previewError = error.localizedDescription }
-            }
-        }
-    }
 }
 
 private struct StyleInspector: View {
     @Binding var style: ScreenshotStyle
+    let adjusting: (Bool) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
@@ -144,7 +153,7 @@ private struct StyleInspector: View {
             }
             Slider(value: Binding(get: { Double(value.wrappedValue) },
                                   set: { value.wrappedValue = Int($0.rounded()) }),
-                   in: 0...Double(maximum), step: 1)
+                   in: 0...Double(maximum), step: 1, onEditingChanged: adjusting)
                 .accessibilityLabel(title)
                 .accessibilityValue("\(value.wrappedValue)\(unit)")
         }

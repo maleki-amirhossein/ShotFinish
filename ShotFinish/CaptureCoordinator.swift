@@ -5,7 +5,7 @@ import ScreenCaptureKit
 @MainActor
 final class CaptureCoordinator {
     private let permission = ScreenCapturePermission()
-    private let editors = EditorWindows()
+    let editors = EditorWindows()
     private let logger = Logger(subsystem: "local.shotfinish", category: "Capture")
     private var requestID: UUID?
     private var overlay: SelectionPanel?
