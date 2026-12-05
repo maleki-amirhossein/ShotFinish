@@ -13,6 +13,16 @@ Capture a region of one Mac display, style it, add arrows and text, and copy or 
 
 Drag in either direction on one display. Escape cancels. Use **Arrow** and drag, or choose **Text** and click. With **Select**, drag objects or arrow endpoints. Select a label to change its text. Use **⌘Z** and **⇧⌘Z** for undo and redo.
 
+The inspector offers nine backgrounds, including six gradients. Adjust padding, corner radius and shadow in **Frame**. Choose **Reset Background and Frame** to restore Mist, 48 px padding, 12 px corners and 25% shadow.
+
+Choose a tool to set its style before drawing, or select an existing annotation to restyle it.
+
+- **Arrow** offers eight colors, thickness from 2 to 20 px and an optional second arrowhead.
+- **Text** offers the same colors, sizes from 12 to 96 px, bold and an optional contrasting label background. Long labels scale down to fit the capture.
+- **Reset** beside the tool name restores that tool’s original style.
+
+New captures remember styling changes across launches. Existing windows keep their own edits. Only formatting and app preferences are saved automatically. Images and label text stay in memory until you copy or export them.
+
 **Copy Image** replaces the clipboard. **Save as PNG…** writes a flattened image at the original crop resolution plus padding. Copying or saving marks that version as delivered. Keep a file if you need a permanent copy.
 
 ## Test and archive

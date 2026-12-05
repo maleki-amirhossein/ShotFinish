@@ -3,8 +3,14 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
-enum BackgroundPreset: String, CaseIterable, Sendable {
+enum BackgroundPreset: String, Codable, CaseIterable, Sendable {
     case mist = "Mist"
+    case bloom = "Bloom"
+    case tide = "Tide"
+    case dusk = "Dusk"
+    case citrus = "Citrus"
+    case forest = "Forest"
+    case snow = "Snow"
     case paper = "Paper"
     case graphite = "Graphite"
 
@@ -13,6 +19,12 @@ enum BackgroundPreset: String, CaseIterable, Sendable {
         case .mist:
             [CGColor(srgbRed: 0.72, green: 0.91, blue: 0.96, alpha: 1),
              CGColor(srgbRed: 0.77, green: 0.74, blue: 0.97, alpha: 1)]
+        case .bloom: [rgb(0xFFCDD9), rgb(0xAC86EF)]
+        case .tide: [rgb(0x6EF2CD), rgb(0x1465BB)]
+        case .dusk: [rgb(0x29234E), rgb(0xA34D88)]
+        case .citrus: [rgb(0xFFEA83), rgb(0xFF745C)]
+        case .forest: [rgb(0x143A39), rgb(0x72B582)]
+        case .snow: [rgb(0xFFFFFF)]
         case .paper:
             [CGColor(srgbRed: 0.97, green: 0.95, blue: 0.91, alpha: 1)]
         case .graphite:
@@ -21,7 +33,7 @@ enum BackgroundPreset: String, CaseIterable, Sendable {
     }
 }
 
-struct ScreenshotStyle: Equatable, Sendable {
+struct ScreenshotStyle: Codable, Equatable, Sendable {
     var background = BackgroundPreset.mist
     var padding = 48
     var cornerRadius = 12

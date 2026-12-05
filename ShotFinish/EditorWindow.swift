@@ -6,8 +6,8 @@ final class EditorWindows: NSObject, NSWindowDelegate {
     private var windows: [NSWindow: EditorModel] = [:]
     private var nextNumber = 1
 
-    func show(_ image: CGImage) {
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 980, height: 620),
+    func show(_ image: CGImage, defaults: UserDefaults? = .standard) {
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1040, height: 680),
                               styleMask: [.titled, .closable, .miniaturizable, .resizable],
                               backing: .buffered, defer: false)
         window.title = "ShotFinish \(nextNumber)"
@@ -15,7 +15,7 @@ final class EditorWindows: NSObject, NSWindowDelegate {
         window.contentMinSize = NSSize(width: 800, height: 490)
         window.isReleasedWhenClosed = false
         window.delegate = self
-        let editor = EditorModel(image: image, window: window)
+        let editor = EditorModel(image: image, window: window, defaults: defaults)
         window.contentView = NSHostingView(rootView: ScreenshotEditor(editor: editor))
         window.center()
         if let previous = NSApp.orderedWindows.first(where: { windows[$0] != nil }) {

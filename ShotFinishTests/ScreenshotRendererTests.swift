@@ -186,3 +186,108 @@ extension ScreenshotRendererTests {
         #expect(retainedImage == nil)
     }
 }
+
+extension ScreenshotRendererTests {
+    @Test func allBackgroundsRenderInPreviewAndPNG() async throws {
+        var shot = try fixture()
+        shot.style.shadow = 0
+        let renderer = ScreenshotRenderer()
+        var samples = Set<[UInt8]>()
+        for preset in BackgroundPreset.allCases {
+            shot.style.background = preset
+            let preview = try await renderer.render(shot, maxDimension: 448)
+            let data = try await renderer.png(shot)
+            let source = try #require(CGImageSourceCreateWithData(data as CFData, nil))
+            let png = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+            let corner = try pixel(png, 0, 0)
+            samples.insert(corner)
+            let small = try pixel(preview, 0, 0)
+            #expect(zip(corner, small).allSatisfy { abs(Int($0) - Int($1)) <= 2 })
+            #expect((try pixel(png, 895, 595) == corner) == (preset.colors.count == 1))
+        }
+        #expect(samples.count == BackgroundPreset.allCases.count)
+    }
+
+    @Test func customMarksChangeExportPixelsAndHitAreas() async throws {
+        var shot = try fixture()
+        let arrow = Annotation(.arrow(CGPoint(x: 80, y: 80), CGPoint(x: 400, y: 80)),
+                               arrow: ArrowStyle(color: .blue, width: 18, doubleEnded: true))
+        var label = Annotation(.text(CGPoint(x: 100, y: 200), "Label"),
+                               textStyle: TextStyle(color: .black, size: 48, bold: false, background: true))
+        let size = shot.sourceSize
+        #expect(arrow.hit(CGPoint(x: 119, y: 101), tolerance: 1, in: size) == .body)
+        #expect(arrow.hit(CGPoint(x: 250, y: 88), tolerance: 1, in: size) == .body)
+        #expect(label.bounds(in: size).height > 50)
+        shot.edits.annotations = [arrow, label]
+        let renderer = ScreenshotRenderer()
+        let data = try await renderer.png(shot)
+        let source = try #require(CGImageSourceCreateWithData(data as CFData, nil))
+        let png = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        #expect(try pixel(png, 298, 136)[2] > 200)
+        #expect(try pixel(png, 167, 149)[2] > 200)
+        #expect(try pixel(png, 156, 254)[1] > 240)
+        label.textStyle.background = false
+        shot.edits.annotations[1] = label
+        let plain = try await renderer.render(shot)
+        #expect(try pixel(plain, 156, 254)[1] < 50)
+    }
+
+    @MainActor
+    @Test func changingThicknessIsOneEditAndOnlyAffectsTheSelectedArrow() throws {
+        _ = NSApplication.shared
+        let editor = EditorModel(image: try fixture().source, window: NSWindow())
+        let first = Annotation(.arrow(.zero, CGPoint(x: 120, y: 80)))
+        let second = Annotation(.arrow(CGPoint(x: 50, y: 100), CGPoint(x: 300, y: 120)))
+        editor.put(first)
+        editor.put(second)
+        editor.beginAdjustment()
+        for width in 7...18 {
+            editor.setArrow(ArrowStyle(color: .violet, width: width, doubleEnded: true))
+        }
+        editor.endAdjustment()
+        #expect(editor.shot.edits.annotations.first == first)
+        #expect(editor.selected?.arrow.width == 18)
+        editor.history.undo()
+        #expect(editor.selected == second)
+        #expect(editor.arrowStyle == ArrowStyle())
+        editor.history.redo()
+        #expect(editor.selected?.arrow == ArrowStyle(color: .violet, width: 18, doubleEnded: true))
+    }
+
+    @MainActor
+    @Test func preferencesMergeAcrossWindowsWithoutSavingContent() throws {
+        _ = NSApplication.shared
+        let suite = "Styles-" + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let image = try fixture().source
+        func open() -> EditorModel { EditorModel(image: image, window: NSWindow(), defaults: defaults) }
+        let first = open()
+        let second = open()
+        first.change { $0.style.background = .tide }
+        second.change { $0.style.padding = 72 }
+        first.setArrow(ArrowStyle(color: .green, width: 14, doubleEnded: true))
+        let mark = Annotation(.text(CGPoint(x: 700, y: 460), "PRIVATE_LABEL"))
+        first.put(mark)
+        first.setText(TextStyle(color: .yellow, size: 72, bold: false, background: false))
+        let resized = try #require(first.selected)
+        #expect(resized.bounds(in: first.shot.sourceSize).maxX <= 800)
+        #expect(resized.bounds(in: first.shot.sourceSize).maxY <= 500)
+        first.history.undo()
+        #expect(first.selected == mark)
+        first.history.redo()
+        #expect(first.selected == resized)
+        #expect(second.shot.style.background == .mist)
+        let next = open()
+        #expect(next.shot.style.background == .tide)
+        #expect(next.shot.style.padding == 72)
+        #expect(next.arrowStyle == first.arrowStyle)
+        #expect(next.textStyle == resized.textStyle)
+        #expect(next.shot.edits.annotations.isEmpty)
+        #expect(!next.hasChanges && !next.history.canUndo)
+        let saved = try #require(defaults.data(forKey: "editorStyles.v1"))
+        #expect(!String(decoding: saved, as: UTF8.self).contains("PRIVATE_LABEL"))
+        defaults.set(Data("invalid".utf8), forKey: "editorStyles.v1")
+        #expect(open().shot.style == ScreenshotStyle())
+    }
+}

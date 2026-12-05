@@ -2,6 +2,24 @@ import AppKit
 import Combine
 import UniformTypeIdentifiers
 
+// Only formatting is persisted. Each window starts with a snapshot of these defaults.
+private struct StyleDefaults: Codable {
+    var canvas = ScreenshotStyle()
+    var arrow = ArrowStyle()
+    var text = TextStyle()
+
+    static let key = "editorStyles.v1"
+
+    static func read(_ defaults: UserDefaults?) -> Self {
+        guard let data = defaults?.data(forKey: key),
+              let value = try? JSONDecoder().decode(Self.self, from: data),
+              (0...200).contains(value.canvas.padding), (0...100).contains(value.canvas.cornerRadius),
+              (0...100).contains(value.canvas.shadow), (2...20).contains(value.arrow.width),
+              (12...96).contains(value.text.size) else { return Self() }
+        return value
+    }
+}
+
 @MainActor
 final class EditorModel: ObservableObject {
     enum Tool: String, CaseIterable { case select = "Select", arrow = "Arrow", text = "Text" }
@@ -18,8 +36,17 @@ final class EditorModel: ObservableObject {
     private weak var window: NSWindow?
     private var confirmationTask: Task<Void, Never>?
 
-    init(image: CGImage, window: NSWindow) {
-        shot = Screenshot(source: image)
+    private let defaults: UserDefaults?
+    @Published private(set) var arrowStyle: ArrowStyle
+    @Published private(set) var textStyle: TextStyle
+
+    init(image: CGImage, window: NSWindow, defaults: UserDefaults? = nil) {
+        self.defaults = defaults
+        let styles = StyleDefaults.read(defaults)
+        arrowStyle = styles.arrow
+        textStyle = styles.text
+        delivered = Edits(style: styles.canvas)
+        shot = Screenshot(source: image, edits: delivered)
         self.window = window
         history.groupsByEvent = false
         history.levelsOfUndo = 100
@@ -29,6 +56,68 @@ final class EditorModel: ObservableObject {
 
     var selected: Annotation? {
         shot.edits.annotations.first { $0.id == selection }
+    }
+
+    var inspectedTool: Tool {
+        guard tool == .select, let selected else { return tool }
+        switch selected.content {
+        case .arrow: return .arrow
+        case .text: return .text
+        }
+    }
+
+    private func remember(_ update: (inout StyleDefaults) -> Void) {
+        guard let defaults else { return }
+        var styles = StyleDefaults.read(defaults)
+        update(&styles)
+        if let data = try? JSONEncoder().encode(styles) {
+            defaults.set(data, forKey: StyleDefaults.key)
+        }
+    }
+
+    func setArrow(_ style: ArrowStyle) {
+        if tool == .select, var mark = selected, case .arrow = mark.content {
+            mark.arrow = style
+            put(mark)
+        } else {
+            arrowStyle = style
+            remember { $0.arrow = style }
+        }
+    }
+
+    func setText(_ style: TextStyle) {
+        if tool == .select, var mark = selected, case .text = mark.content {
+            mark.textStyle = style
+            put(mark.moved(.body, by: .zero, in: shot.sourceSize))
+        } else {
+            textStyle = style
+            remember { $0.text = style }
+        }
+    }
+
+    // Merge only the changed settings so an older window cannot replace unrelated defaults.
+    private func rememberChanges(from before: Edits) {
+        let old = before.style
+        let new = shot.style
+        if old != new {
+            remember {
+                if old.background != new.background { $0.canvas.background = new.background }
+                if old.padding != new.padding { $0.canvas.padding = new.padding }
+                if old.cornerRadius != new.cornerRadius { $0.canvas.cornerRadius = new.cornerRadius }
+                if old.shadow != new.shadow { $0.canvas.shadow = new.shadow }
+            }
+        }
+        // Creation, movement and deletion do not change the preferred tool styles.
+        for (previous, current) in zip(before.annotations, shot.edits.annotations) where previous.id == current.id {
+            if previous.arrow != current.arrow {
+                arrowStyle = current.arrow
+                remember { $0.arrow = current.arrow }
+            }
+            if previous.textStyle != current.textStyle {
+                textStyle = current.textStyle
+                remember { $0.text = current.textStyle }
+            }
+        }
     }
 
     func beginAdjustment() {
@@ -51,6 +140,7 @@ final class EditorModel: ObservableObject {
 
     private func record(_ before: Edits) {
         guard before != shot.edits else { return }
+        rememberChanges(from: before)
         let group = !history.isUndoing && !history.isRedoing
         if group { history.beginUndoGrouping() }
         history.registerUndo(withTarget: self) { editor in
@@ -96,7 +186,8 @@ final class EditorModel: ObservableObject {
             guard let self, response == .alertFirstButtonReturn else { return }
             let text = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !text.isEmpty else { return }
-            let label = Annotation(.text(point, text), id: existing?.id ?? UUID())
+            let label = Annotation(.text(point, text), id: existing?.id ?? UUID(),
+                                   textStyle: existing?.textStyle ?? textStyle)
             put(label.moved(.body, by: .zero, in: shot.sourceSize))
         }
     }

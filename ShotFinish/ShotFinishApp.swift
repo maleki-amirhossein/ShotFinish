@@ -53,8 +53,13 @@ final class ShotFinishApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
             bitmap.setFillColor(CGColor(red: 0.2, green: 0.4, blue: 0.7, alpha: 1))
             bitmap.fill(CGRect(x: 0, y: 0, width: 800, height: 500))
             if let image = bitmap.makeImage() {
-                capture.editors.show(image)
-                capture.editors.show(image)
+                // Never change the user's real preferences during UI tests.
+                let suite = ProcessInfo.processInfo.environment["SHOTFINISH_TEST_SUITE"]
+                let defaults = suite.flatMap { UserDefaults(suiteName: "local.shotfinish.tests." + $0) }
+                capture.editors.show(image, defaults: defaults)
+                if CommandLine.arguments.contains("--second-editor") {
+                    capture.editors.show(image, defaults: defaults)
+                }
             }
             return
         }

@@ -1,4 +1,16 @@
-# ShotFinish 0.1.0 (1) local validation
+# ShotFinish local validation
+
+## Phase 6 editor
+
+On 5 December 2026, all 22 tests passed on the Apple silicon Mac running macOS 15.0 with Xcode 16.2. This included 18 logic tests and four UI tests, with zero skips. The Release build passed local signature verification and contains arm64 and x86_64 slices. The Phase 6 run used an isolated app identifier. Live screen capture and clipboard export were not repeated in that run.
+
+The shared scheme exercises the editor with synthetic images and isolated preferences. The tests cover all nine backgrounds, annotation rendering and hit areas, text resizing near an edge, grouped arrow edits, independent windows and settings across a process restart. The UI test for editable text retains a screenshot named **Styled editor** in the Xcode result bundle.
+
+For a live check, capture a region with **⌃⇧5**. Change the background and frame. Draw two arrows, change the thickness and color of one, and toggle its second arrowhead. Add a label, resize it, change its weight and switch its background off. Undo and redo the changes. Compare **Copy Image** in Preview with **Save as PNG…**. Reopen ShotFinish and capture again. The new image should inherit formatting and start with no annotations or undo history. Reset each tool and the frame to restore the original defaults.
+
+## Phase 5 handoff record
+
+The archive, source ZIP and 17-test results described below belong to Phase 5. Build the current checkout to try Phase 6.
 
 Test host on 5 December 2026 was Apple silicon running macOS 15.0 with Xcode 16.2. This handoff is for development. No Developer ID signing, notarization, upload, or second-Mac installation was performed.
 

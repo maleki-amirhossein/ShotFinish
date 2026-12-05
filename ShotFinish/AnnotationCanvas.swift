@@ -39,7 +39,7 @@ struct AnnotationCanvas: View {
             .gesture(gesture(scale: scale, inset: inset))
             .frame(width: geometry.size.width, height: geometry.size.height)
         }
-        .padding(32)
+        .padding(28)
         .background(Color(nsColor: .underPageBackgroundColor))
         .task(id: shot.edits) {
             do {
@@ -126,7 +126,7 @@ struct AnnotationCanvas: View {
         case .draw(let id):
             let end = point.clamped(to: size)
             if hypot(end.x - start.x, end.y - start.y) >= 2 {
-                editor.put(Annotation(.arrow(start, end), id: id))
+                editor.put(Annotation(.arrow(start, end), id: id, arrow: editor.arrowStyle))
             } else if editor.selection == id {
                 editor.deleteSelection()
             }

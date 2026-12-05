@@ -2,6 +2,49 @@ import CoreGraphics
 import CoreText
 import Foundation
 
+func rgb(_ hex: Int) -> CGColor {
+    CGColor(srgbRed: CGFloat((hex >> 16) & 255) / 255,
+            green: CGFloat((hex >> 8) & 255) / 255,
+            blue: CGFloat(hex & 255) / 255, alpha: 1)
+}
+
+enum Ink: String, Codable, CaseIterable, Sendable {
+    case red, orange, yellow, green, blue, violet, white, black
+
+    var color: CGColor {
+        switch self {
+        case .red: rgb(0xE61F29)
+        case .orange: rgb(0xFF8936)
+        case .yellow: rgb(0xFFDC43)
+        case .green: rgb(0x38CF89)
+        case .blue: rgb(0x2463EB)
+        case .violet: rgb(0x8752DB)
+        case .white: rgb(0xFFFFFF)
+        case .black: rgb(0x181A20)
+        }
+    }
+
+    var contrast: CGColor {
+        switch self {
+        case .orange, .yellow, .green, .white: CGColor(gray: 0.08, alpha: 0.94)
+        default: CGColor(gray: 1, alpha: 1)
+        }
+    }
+}
+
+struct ArrowStyle: Codable, Equatable, Sendable {
+    var color: Ink = .red
+    var width = 6
+    var doubleEnded = false
+}
+
+struct TextStyle: Codable, Equatable, Sendable {
+    var color: Ink = .white
+    var size = 26
+    var bold = true
+    var background = true
+}
+
 // Positions are measured from the top-left corner of the original crop.
 struct Annotation: Identifiable, Equatable, Sendable {
     enum Content: Equatable, Sendable {
@@ -14,7 +57,12 @@ struct Annotation: Identifiable, Equatable, Sendable {
     let id: UUID
     var content: Content
 
-    init(_ content: Content, id: UUID = UUID()) {
+    var arrow: ArrowStyle
+    var textStyle: TextStyle
+
+    init(_ content: Content, id: UUID = UUID(), arrow: ArrowStyle = ArrowStyle(), textStyle: TextStyle = TextStyle()) {
+        self.arrow = arrow
+        self.textStyle = textStyle
         self.content = content
         self.id = id
     }
@@ -24,7 +72,7 @@ struct Annotation: Identifiable, Equatable, Sendable {
         case let .arrow(a, b):
             return arrowPath(a, b).boundingBoxOfPath
         case let .text(origin, text):
-            return CGRect(origin: origin, size: TextLayout(text, fitting: size).size)
+            return CGRect(origin: origin, size: TextLayout(text, style: textStyle, fitting: size).size)
         }
     }
 
@@ -33,7 +81,7 @@ struct Annotation: Identifiable, Equatable, Sendable {
         case let .arrow(a, b):
             if hypot(point.x - a.x, point.y - a.y) <= tolerance { return .start }
             if hypot(point.x - b.x, point.y - b.y) <= tolerance { return .end }
-            let stroke = arrowPath(a, b).copy(strokingWithWidth: 2 * tolerance + 6,
+            let stroke = arrowPath(a, b).copy(strokingWithWidth: 2 * tolerance + CGFloat(arrow.width) + 4,
                                               lineCap: .round, lineJoin: .round, miterLimit: 1)
             return stroke.contains(point) ? .body : nil
         case .text:
@@ -65,14 +113,18 @@ struct Annotation: Identifiable, Equatable, Sendable {
     private func arrowPath(_ a: CGPoint, _ b: CGPoint) -> CGPath {
         let path = CGMutablePath()
         let angle = atan2(b.y - a.y, b.x - a.x)
-        let length = min(24, hypot(b.x - a.x, b.y - a.y) * 0.45)
+        let length = min(12 + 2 * CGFloat(arrow.width), hypot(b.x - a.x, b.y - a.y) * 0.45)
         path.move(to: a)
         path.addLine(to: b)
-        for offset in [-0.5, 0.5] {
-            path.move(to: b)
-            path.addLine(to: CGPoint(x: b.x - length * cos(angle + offset),
-                                     y: b.y - length * sin(angle + offset)))
+        func head(at tip: CGPoint, direction: CGFloat) {
+            for offset in [-0.5, 0.5] {
+                path.move(to: tip)
+                path.addLine(to: CGPoint(x: tip.x - length * cos(direction + offset),
+                                         y: tip.y - length * sin(direction + offset)))
+            }
         }
+        head(at: b, direction: angle)
+        if arrow.doubleEnded { head(at: a, direction: angle + .pi) }
         return path
     }
 
@@ -84,20 +136,24 @@ struct Annotation: Identifiable, Equatable, Sendable {
             let path = arrowPath(a, b)
             context.setLineCap(.round)
             context.setLineJoin(.round)
-            context.setStrokeColor(CGColor(gray: 1, alpha: 1))
-            context.setLineWidth(10)
+            context.setStrokeColor(arrow.color.contrast)
+            context.setLineWidth(CGFloat(arrow.width) + 4)
             context.addPath(path)
             context.strokePath()
-            context.setStrokeColor(CGColor(srgbRed: 0.9, green: 0.12, blue: 0.16, alpha: 1))
-            context.setLineWidth(6)
+            context.setStrokeColor(arrow.color.color)
+            context.setLineWidth(CGFloat(arrow.width))
             context.addPath(path)
             context.strokePath()
         case let .text(origin, text):
-            let layout = TextLayout(text, fitting: size)
+            let layout = TextLayout(text, style: textStyle, fitting: size)
             let rect = CGRect(origin: origin, size: layout.size)
-            context.setFillColor(CGColor(gray: 0.08, alpha: 0.94))
-            context.addPath(CGPath(roundedRect: rect, cornerWidth: 7, cornerHeight: 7, transform: nil))
-            context.fillPath()
+            if textStyle.background {
+                context.setFillColor(textStyle.color.contrast)
+                context.addPath(CGPath(roundedRect: rect, cornerWidth: 7, cornerHeight: 7, transform: nil))
+                context.fillPath()
+            } else {
+                context.setShadow(offset: .zero, blur: 3, color: textStyle.color.contrast)
+            }
             context.translateBy(x: origin.x, y: rect.maxY)
             context.scaleBy(x: layout.scale, y: -layout.scale)
             context.textMatrix = .identity
@@ -119,10 +175,11 @@ private struct TextLayout {
     let scale: CGFloat
     let size: CGSize
 
-    init(_ text: String, fitting limit: CGSize) {
+    init(_ text: String, style: TextStyle, fitting limit: CGSize) {
+        let font = style.bold ? "Helvetica-Bold" : "Helvetica"
         let attributes: [NSAttributedString.Key: Any] = [
-            NSAttributedString.Key(kCTFontAttributeName as String): CTFontCreateWithName("Helvetica-Bold" as CFString, 26, nil),
-            NSAttributedString.Key(kCTForegroundColorAttributeName as String): CGColor(gray: 1, alpha: 1)
+            NSAttributedString.Key(kCTFontAttributeName as String): CTFontCreateWithName(font as CFString, CGFloat(style.size), nil),
+            NSAttributedString.Key(kCTForegroundColorAttributeName as String): style.color.color
         ]
         line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: attributes))
         var ascent: CGFloat = 0
