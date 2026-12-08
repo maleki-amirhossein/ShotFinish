@@ -291,3 +291,136 @@ extension ScreenshotRendererTests {
         #expect(open().shot.style == ScreenshotStyle())
     }
 }
+
+extension ScreenshotRendererTests {
+    @MainActor
+    @Test func historyRecordsOnlySuccessfulOptedInExports() async throws {
+        _ = NSApplication.shared
+        let directory = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let location = directory.appendingPathComponent("History")
+        let history = ExportHistory(defaults: nil, directory: location)
+        let editor = EditorModel(image: try fixture().source, window: NSWindow(), exportHistory: history)
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+
+        #expect(!history.isEnabled)
+        await editor.export(to: .clipboard(board))?.value
+        #expect(history.entries.isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: location.path))
+
+        history.setEnabled(true)
+        editor.change { $0.style.background = .dusk }
+        await editor.export(to: .file(directory))?.value
+        #expect(editor.hasChanges)
+        #expect(history.entries.isEmpty)
+        await editor.export(to: .clipboard(board))?.value
+        #expect(!editor.hasChanges)
+        let copied = try #require(board.data(forType: .png))
+        let first = try #require(history.entries.first)
+        let storedCopy = try await history.data(for: first)
+        #expect(storedCopy == copied)
+
+        let file = directory.appendingPathComponent("test.png")
+        await editor.export(to: .file(file))?.value
+        #expect(history.entries.count == 2)
+        let saved = try #require(history.entries.first)
+        let recovered = directory.appendingPathComponent("recovered.png")
+        try await history.save(saved, to: recovered)
+        #expect(try Data(contentsOf: recovered) == Data(contentsOf: file))
+        #expect(history.entries.count == 2)
+
+        // A history write failure cannot turn a successful export into an editor failure.
+        #expect(await history.clear().value)
+        try Data().write(to: location)
+        editor.change { $0.style.padding = 60 }
+        await editor.export(to: .file(file))?.value
+        #expect(editor.errorMessage == nil)
+        #expect(!editor.hasChanges)
+        #expect(editor.confirmation == "PNG saved · history unavailable")
+        #expect(history.warning != nil)
+    }
+
+    @MainActor
+    @Test func historyRetainsFiftyEntriesAndSupportsRelaunchDeleteAndClear() async throws {
+        let suite = "ExportHistory-" + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let location = URL.temporaryDirectory.appendingPathComponent(suite)
+        defer { try? FileManager.default.removeItem(at: location) }
+        let history = ExportHistory(defaults: defaults, directory: location)
+        #expect(await history.refresh().value)
+        history.setEnabled(true)
+        let token = try #require(history.recordingToken)
+        let png = try await ScreenshotRenderer.shared.png(fixture())
+        #expect(await history.record(png, token: token))
+        let oldest = try #require(history.entries.first)
+        for _ in 0..<ExportHistory.limit {
+            #expect(await history.record(png, token: token))
+        }
+        #expect(history.entries.count == 50)
+        #expect(!history.entries.contains(oldest))
+        #expect(try FileManager.default.contentsOfDirectory(atPath: location.path).count == 50)
+
+        let reopened = ExportHistory(defaults: defaults, directory: location)
+        #expect(reopened.isEnabled)
+        #expect(await reopened.refresh().value)
+        #expect(reopened.entries.map(\.id) == history.entries.map(\.id))
+        let first = try #require(reopened.entries.first)
+        let preview = try await reopened.preview(for: first, maxDimension: 88)
+        #expect(max(preview.width, preview.height) == 88)
+        reopened.setEnabled(false)
+        #expect(reopened.entries.count == 50)
+        #expect(!ExportHistory(defaults: defaults, directory: location).isEnabled)
+        #expect(await reopened.delete(first).value)
+        #expect(reopened.entries.count == 49)
+
+        reopened.setEnabled(true)
+        let previousToken = try #require(reopened.recordingToken)
+        #expect(await reopened.clear().value)
+        #expect(await reopened.record(png, token: previousToken))
+        #expect(reopened.entries.isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: location.path))
+    }
+
+    @Test func previewTracksDisplayScaleWithoutChangingExportSize() throws {
+        let shot = try fixture()
+        #expect(shot.previewLimit(fitScale: 0.5, displayScale: 1) == 512)
+        #expect(shot.previewLimit(fitScale: 0.51, displayScale: 1) == 512)
+        #expect(shot.previewLimit(fitScale: 0.5, displayScale: 2) == 896)
+        #expect(shot.width == 896 && shot.height == 596)
+    }
+
+    @MainActor
+    @Test func clipboardAndFileMatchAndOnlySuccessfulDeliveryClearsChanges() async throws {
+        _ = NSApplication.shared
+        let window = NSWindow()
+        let editor = EditorModel(image: try fixture().source, window: window)
+        editor.change { $0.style.background = .dusk }
+        editor.put(Annotation(.arrow(CGPoint(x: 40, y: 60), CGPoint(x: 320, y: 80)),
+                              arrow: ArrowStyle(color: .yellow, width: 10, doubleEnded: true)))
+        editor.put(Annotation(.text(CGPoint(x: 60, y: 200), "Beta"),
+                              textStyle: TextStyle(color: .green, size: 44, bold: false)))
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let file = directory.appendingPathComponent("test.png")
+        await editor.export(to: .file(directory))?.value
+        #expect(editor.errorMessage != nil)
+        #expect(editor.hasChanges)
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        await editor.export(to: .clipboard(board))?.value
+        #expect(editor.errorMessage == nil)
+        #expect(!editor.hasChanges)
+        let copied = try #require(board.data(forType: .png))
+        editor.change { $0.style.padding = 80 }
+        #expect(editor.hasChanges)
+        editor.history.undo()
+        #expect(!editor.hasChanges)
+        await editor.export(to: .file(file))?.value
+        #expect(editor.errorMessage == nil)
+        #expect(try Data(contentsOf: file) == copied)
+    }
+}

@@ -5,8 +5,15 @@ import SwiftUI
 final class EditorWindows: NSObject, NSWindowDelegate {
     private var windows: [NSWindow: EditorModel] = [:]
     private var nextNumber = 1
+    private let exportHistory: ExportHistory
+    private let defaults: UserDefaults?
 
-    func show(_ image: CGImage, defaults: UserDefaults? = .standard) {
+    init(exportHistory: ExportHistory, defaults: UserDefaults?) {
+        self.exportHistory = exportHistory
+        self.defaults = defaults
+    }
+
+    func show(_ image: CGImage) {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1040, height: 680),
                               styleMask: [.titled, .closable, .miniaturizable, .resizable],
                               backing: .buffered, defer: false)
@@ -15,7 +22,7 @@ final class EditorWindows: NSObject, NSWindowDelegate {
         window.contentMinSize = NSSize(width: 800, height: 490)
         window.isReleasedWhenClosed = false
         window.delegate = self
-        let editor = EditorModel(image: image, window: window, defaults: defaults)
+        let editor = EditorModel(image: image, window: window, defaults: defaults, exportHistory: exportHistory)
         window.contentView = NSHostingView(rootView: ScreenshotEditor(editor: editor))
         window.center()
         if let previous = NSApp.orderedWindows.first(where: { windows[$0] != nil }) {

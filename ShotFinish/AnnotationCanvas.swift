@@ -2,6 +2,7 @@ import SwiftUI
 
 struct AnnotationCanvas: View {
     @ObservedObject var editor: EditorModel
+    @Environment(\.displayScale) private var displayScale
     @State private var drag: Drag?
     @State private var preview: CGImage?
     @State private var error: String?
@@ -13,11 +14,17 @@ struct AnnotationCanvas: View {
         case empty
     }
 
+    private struct PreviewRequest: Equatable {
+        let edits: Edits
+        let limit: Int
+    }
+
     var body: some View {
         let shot = editor.shot
         GeometryReader { geometry in
             let scale = min(geometry.size.width / CGFloat(shot.width), geometry.size.height / CGFloat(shot.height))
             let inset = CGFloat(shot.style.padding) * scale
+            let limit = shot.previewLimit(fitScale: scale, displayScale: displayScale)
             ZStack(alignment: .topLeading) {
                 if let error {
                     Text(error)
@@ -38,19 +45,19 @@ struct AnnotationCanvas: View {
             .contentShape(Rectangle())
             .gesture(gesture(scale: scale, inset: inset))
             .frame(width: geometry.size.width, height: geometry.size.height)
+            .task(id: PreviewRequest(edits: shot.edits, limit: limit)) {
+                do {
+                    let result = try await ScreenshotRenderer.shared.render(shot, maxDimension: limit)
+                    try Task.checkCancellation()
+                    preview = result
+                    error = nil
+                } catch {
+                    if !Task.isCancelled { self.error = error.localizedDescription }
+                }
+            }
         }
         .padding(28)
         .background(Color(nsColor: .underPageBackgroundColor))
-        .task(id: shot.edits) {
-            do {
-                let result = try await ScreenshotRenderer.shared.render(shot, maxDimension: 2048)
-                try Task.checkCancellation()
-                preview = result
-                error = nil
-            } catch {
-                if !Task.isCancelled { self.error = error.localizedDescription }
-            }
-        }
     }
 
     @ViewBuilder
@@ -88,7 +95,9 @@ struct AnnotationCanvas: View {
                 update(from: start, to: sourcePoint(value.location))
                 if case .placeText = drag { editor.editText(at: start) }
                 editor.endAdjustment()
-                editor.tool = .select
+                // Keep the tool armed after a click in the padding or a zero-length arrow.
+                if case .placeText = drag { editor.tool = .select }
+                if case .draw(let id) = drag, editor.selection == id { editor.tool = .select }
                 drag = nil
             }
     }
@@ -132,7 +141,7 @@ struct AnnotationCanvas: View {
             }
         case let .move(original, part):
             let delta = CGSize(width: point.x - start.x, height: point.y - start.y)
-            let moved = original.moved(part, by: delta, in: size)
+            let moved = delta == .zero ? original : original.moved(part, by: delta, in: size)
             if case let .arrow(a, b) = moved.content, hypot(a.x - b.x, a.y - b.y) < 2 { return }
             if moved != editor.selected { editor.put(moved) }
         default:

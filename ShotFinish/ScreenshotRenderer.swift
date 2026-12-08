@@ -56,6 +56,14 @@ struct Screenshot: Sendable {
 
     var width: Int { source.width + 2 * style.padding }
     var height: Int { source.height + 2 * style.padding }
+
+    // Round up in steps so small window resizes can reuse the current preview.
+    func previewLimit(fitScale: CGFloat, displayScale: CGFloat) -> Int {
+        let longest = max(width, height)
+        let visible = CGFloat(longest) * max(0, fitScale) * displayScale
+        let bucket = Int(ceil(min(visible, 2048) / 256)) * 256
+        return min(longest, max(256, bucket))
+    }
 }
 
 enum RenderError: LocalizedError {
@@ -138,7 +146,10 @@ actor ScreenshotRenderer {
         return data as Data
     }
 
-    func save(_ shot: Screenshot, to url: URL) throws {
-        try png(shot).write(to: url, options: .atomic)
+    @discardableResult
+    func save(_ shot: Screenshot, to url: URL) throws -> Data {
+        let data = try png(shot)
+        try data.write(to: url, options: .atomic)
+        return data
     }
 }

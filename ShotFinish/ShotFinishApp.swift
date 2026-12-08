@@ -11,11 +11,31 @@ final class ShotFinishApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         withExtendedLifetime(delegate) { app.run() }
     }
 
-    private let capture = CaptureCoordinator()
+    private let capture: CaptureCoordinator
+    private let exportHistory: ExportHistory
     private let shortcut = GlobalShortcut()
     private let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private var menuScreen: NSScreen?
     private var settings: NSWindow?
+    private var historyWindow: NSWindow?
+
+    override init() {
+        let appID = Bundle.main.bundleIdentifier ?? "local.shotfinish"
+        var directory = URL.applicationSupportDirectory.appendingPathComponent(appID)
+            .appendingPathComponent("Export History")
+        var defaults: UserDefaults? = .standard
+        #if DEBUG
+        if CommandLine.arguments.contains("--ui-test-editors") {
+            let suite = ProcessInfo.processInfo.environment["SHOTFINISH_TEST_SUITE"].flatMap(UUID.init(uuidString:))
+            defaults = suite.flatMap { UserDefaults(suiteName: "local.shotfinish.tests." + $0.uuidString) }
+            directory = URL(fileURLWithPath: "/private/tmp/ShotFinish-UI-\((suite ?? UUID()).uuidString)", isDirectory: true)
+        }
+        #endif
+        let history = ExportHistory(defaults: defaults, directory: directory)
+        exportHistory = history
+        capture = CaptureCoordinator(exportHistory: history, defaults: defaults)
+        super.init()
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let mark = NSImage(named: "StatusMark")
@@ -53,12 +73,9 @@ final class ShotFinishApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
             bitmap.setFillColor(CGColor(red: 0.2, green: 0.4, blue: 0.7, alpha: 1))
             bitmap.fill(CGRect(x: 0, y: 0, width: 800, height: 500))
             if let image = bitmap.makeImage() {
-                // Never change the user's real preferences during UI tests.
-                let suite = ProcessInfo.processInfo.environment["SHOTFINISH_TEST_SUITE"]
-                let defaults = suite.flatMap { UserDefaults(suiteName: "local.shotfinish.tests." + $0) }
-                capture.editors.show(image, defaults: defaults)
+                capture.editors.show(image)
                 if CommandLine.arguments.contains("--second-editor") {
-                    capture.editors.show(image, defaults: defaults)
+                    capture.editors.show(image)
                 }
             }
             return
@@ -77,6 +94,7 @@ final class ShotFinishApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.delegate = self
         menu.autoenablesItems = false
         menu.addItem(withTitle: "Capture Area", action: #selector(captureFromMenu), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Export History…", action: #selector(showExportHistory), keyEquivalent: "").target = self
         menu.addItem(.separator())
         menu.addItem(withTitle: "Settings…", action: #selector(showSettings), keyEquivalent: ",").target = self
         menu.addItem(withTitle: "Quit ShotFinish", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q").target = NSApp
@@ -97,6 +115,22 @@ final class ShotFinishApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func displaysChanged() {
         menuScreen = nil
         capture.displayConfigurationChanged()
+    }
+
+    @objc private func showExportHistory() {
+        if historyWindow == nil {
+            let window = NSWindow(contentViewController: NSHostingController(rootView: ExportHistoryView(history: exportHistory)))
+            window.title = "Export History"
+            window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+            window.setContentSize(NSSize(width: 800, height: 520))
+            window.contentMinSize = NSSize(width: 690, height: 420)
+            window.isReleasedWhenClosed = false
+            window.center()
+            historyWindow = window
+        }
+        exportHistory.refresh()
+        NSApp.activate()
+        historyWindow?.makeKeyAndOrderFront(nil)
     }
 
     @objc private func showSettings() {

@@ -1,3 +1,4 @@
+import AppKit
 import XCTest
 
 final class EditorFlowTests: XCTestCase {
@@ -12,8 +13,13 @@ final class EditorFlowTests: XCTestCase {
         XCTAssertTrue(image.waitForExistence(timeout: 10))
         editor.buttons["Tide"].click()
         editor.buttons["Arrow"].click()
+        // Missing the image or clicking without dragging should leave Arrow ready.
+        image.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.5)).click()
+        XCTAssertTrue(editor.checkBoxes["Double-ended"].exists)
         let start = image.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.35))
         let end = image.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.5))
+        start.click()
+        XCTAssertTrue(editor.checkBoxes["Double-ended"].exists)
         start.click(forDuration: 0.1, thenDragTo: end)
         XCTAssertTrue(editor.buttons["Delete"].exists)
         editor.buttons["Yellow"].click()
@@ -98,6 +104,70 @@ final class EditorFlowTests: XCTestCase {
 }
 
 extension EditorFlowTests {
+    @MainActor
+    func testExportHistoryFromStatusMenu() throws {
+        continueAfterFailure = false
+        let suite = UUID().uuidString
+        let directory = URL(fileURLWithPath: "/private/tmp/ShotFinish-UI-\(suite)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let preferences = "local.shotfinish.tests." + suite
+        defer { UserDefaults(suiteName: preferences)?.removePersistentDomain(forName: preferences) }
+        let board = NSPasteboard(name: .init(preferences))
+        defer { board.releaseGlobally() }
+
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-test-editors"]
+        app.launchEnvironment["SHOTFINISH_TEST_SUITE"] = suite
+        app.launch()
+        let editor = app.windows["ShotFinish 1"]
+        let history = app.windows["Export History"]
+        let preview = history.images["Exported PNG preview"]
+        let toggle = history.switches.firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 10))
+        openHistory(in: app)
+        XCTAssertTrue(history.waitForExistence(timeout: 5))
+        XCTAssertTrue(history.staticTexts["No Exports Yet"].exists)
+        XCTAssertEqual(toggle.value as? Int, 0)
+        toggle.click()
+        XCTAssertEqual(toggle.value as? Int, 1)
+        history.buttons[XCUIIdentifierCloseWindow].click()
+        XCTAssertTrue(history.waitForNonExistence(timeout: 5))
+
+        editor.buttons["Copy Image"].click()
+        XCTAssertTrue(editor.staticTexts["Image copied"].waitForExistence(timeout: 5))
+        let original = try XCTUnwrap(board.data(forType: .png))
+        board.clearContents()
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(editor.waitForExistence(timeout: 10))
+        openHistory(in: app)
+        XCTAssertTrue(preview.waitForExistence(timeout: 5))
+        XCTAssertEqual(toggle.value as? Int, 1)
+        let historyPreview = XCTAttachment(screenshot: history.screenshot())
+        historyPreview.name = "Export History"
+        historyPreview.lifetime = .keepAlways
+        add(historyPreview)
+
+        history.buttons["Copy Image"].click()
+        XCTAssertTrue(history.staticTexts["Image copied"].waitForExistence(timeout: 5))
+        XCTAssertEqual(original, board.data(forType: .png))
+        history.buttons["Clear History…"].click()
+        let clear = history.sheets.buttons["Clear History"]
+        XCTAssertTrue(clear.waitForExistence(timeout: 5))
+        clear.click()
+        XCTAssertTrue(history.staticTexts["No Exports Yet"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    private func openHistory(in app: XCUIApplication) {
+        let statusItem = app.statusItems["ShotFinish"]
+        XCTAssertTrue(statusItem.waitForExistence(timeout: 5))
+        statusItem.click()
+        let item = statusItem.menuItems["Export History…"]
+        XCTAssertTrue(item.waitForExistence(timeout: 5))
+        item.click()
+    }
+
     @MainActor
     func testStylesSurviveRelaunch() {
         continueAfterFailure = false

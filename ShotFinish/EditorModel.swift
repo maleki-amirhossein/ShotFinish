@@ -2,7 +2,7 @@ import AppKit
 import Combine
 import UniformTypeIdentifiers
 
-// Only formatting is persisted. Each window starts with a snapshot of these defaults.
+// Each window starts with a snapshot of the formatting defaults.
 private struct StyleDefaults: Codable {
     var canvas = ScreenshotStyle()
     var arrow = ArrowStyle()
@@ -37,11 +37,13 @@ final class EditorModel: ObservableObject {
     private var confirmationTask: Task<Void, Never>?
 
     private let defaults: UserDefaults?
+    private let exportHistory: ExportHistory?
     @Published private(set) var arrowStyle: ArrowStyle
     @Published private(set) var textStyle: TextStyle
 
-    init(image: CGImage, window: NSWindow, defaults: UserDefaults? = nil) {
+    init(image: CGImage, window: NSWindow, defaults: UserDefaults? = nil, exportHistory: ExportHistory? = nil) {
         self.defaults = defaults
+        self.exportHistory = exportHistory
         let styles = StyleDefaults.read(defaults)
         arrowStyle = styles.arrow
         textStyle = styles.text
@@ -194,46 +196,51 @@ final class EditorModel: ObservableObject {
 
     func save() {
         guard let window, !exporting, window.attachedSheet == nil else { return }
-        let panel = NSSavePanel()
-        panel.allowedContentTypes = [.png]
-        panel.canCreateDirectories = true
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd 'at' HH.mm.ss"
-        panel.nameFieldStringValue = "Screenshot \(formatter.string(from: Date())).png"
+        let panel = PNGExport.savePanel(dated: Date())
         panel.beginSheetModal(for: window) { [weak self] response in
             guard response == .OK, let url = panel.url else { return }
-            self?.export(to: url)
+            self?.export(to: .file(url))
         }
     }
 
     func copy() {
-        export(to: nil)
+        export(to: .clipboard(PNGExport.clipboard))
     }
 
-    private func export(to url: URL?) {
-        guard !exporting else { return }
+    enum Destination {
+        case file(URL)
+        case clipboard(NSPasteboard)
+    }
+
+    @discardableResult
+    func export(to destination: Destination) -> Task<Void, Never>? {
+        guard !exporting else { return nil }
         exporting = true
         confirmationTask?.cancel()
         confirmation = nil
+        errorMessage = nil
         let snapshot = shot
-        Task {
+        let historyToken = exportHistory?.recordingToken
+        return Task {
             defer { exporting = false }
             do {
-                if let url {
-                    try await ScreenshotRenderer.shared.save(snapshot, to: url)
-                    confirmation = "PNG saved"
-                } else {
-                    let data = try await ScreenshotRenderer.shared.png(snapshot)
-                    let item = NSPasteboardItem()
-                    guard item.setData(data, forType: .png) else { throw RenderError.clipboard }
-                    let pasteboard = NSPasteboard.general
-                    pasteboard.clearContents()
-                    guard pasteboard.writeObjects([item]) else { throw RenderError.clipboard }
-                    confirmation = "Image copied"
+                let data: Data
+                let success: String
+                switch destination {
+                case .file(let url):
+                    data = try await ScreenshotRenderer.shared.save(snapshot, to: url)
+                    success = "PNG saved"
+                case .clipboard(let pasteboard):
+                    data = try await ScreenshotRenderer.shared.png(snapshot)
+                    try PNGExport.copy(data, to: pasteboard)
+                    success = "Image copied"
                 }
                 delivered = snapshot.edits
                 window?.isDocumentEdited = hasChanges
+                confirmation = success
+                if let exportHistory, let historyToken, !(await exportHistory.record(data, token: historyToken)) {
+                    confirmation = "\(success) · history unavailable"
+                }
                 confirmationTask = Task { [weak self] in
                     do { try await Task.sleep(for: .seconds(2)) } catch { return }
                     self?.confirmation = nil
@@ -242,5 +249,36 @@ final class EditorModel: ObservableObject {
                 errorMessage = error.localizedDescription
             }
         }
+    }
+}
+
+@MainActor
+enum PNGExport {
+    static var clipboard: NSPasteboard {
+        #if DEBUG
+        if CommandLine.arguments.contains("--ui-test-editors"),
+           let suite = ProcessInfo.processInfo.environment["SHOTFINISH_TEST_SUITE"].flatMap(UUID.init(uuidString:)) {
+            return NSPasteboard(name: .init("local.shotfinish.tests." + suite.uuidString))
+        }
+        #endif
+        return .general
+    }
+
+    static func savePanel(dated date: Date) -> NSSavePanel {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.png]
+        panel.canCreateDirectories = true
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd 'at' HH.mm.ss"
+        panel.nameFieldStringValue = "Screenshot \(formatter.string(from: date)).png"
+        return panel
+    }
+
+    static func copy(_ data: Data, to pasteboard: NSPasteboard) throws {
+        let item = NSPasteboardItem()
+        guard item.setData(data, forType: .png) else { throw RenderError.clipboard }
+        pasteboard.clearContents()
+        guard pasteboard.writeObjects([item]) else { throw RenderError.clipboard }
     }
 }

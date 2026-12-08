@@ -1,5 +1,29 @@
 # ShotFinish local validation
 
+## Export History
+
+On 8 December 2026, 22 logic tests and the Export History interface test passed on Apple silicon with macOS 15.0 and Xcode 16.2. The interface test enabled history from the status menu, copied a synthetic image to an isolated pasteboard, relaunched ShotFinish, copied the same PNG from history, and cleared the entries. Logic tests covered both export destinations, file equality, the 50-image limit, deletion, and storage failure. The local Release build passed strict signature verification.
+
+The four existing editor interface tests failed at the same keyboard-driven steps in this run and in a fresh build of the Phase 7 source package.
+
+## Phase 7 local beta
+
+On 5 December 2026, Xcode 16.2 passed 24 tests on Apple silicon with macOS 15.0. There were 20 logic and integration tests, four interface tests, zero failures and zero skips. The tests ran with a separate app identifier. They used synthetic images and a private pasteboard for repeatability.
+
+- The clipboard PNG matched the saved file byte for byte with styled annotations. An invalid destination preserved the unsaved state. A successful export cleared it, and undoing a subsequent edit returned to the delivered state.
+- Preview resolution now follows the fitted image size and display scale in 256-pixel steps, capped at 2048 px and the original output size. Export dimensions remain independent of the window.
+- Clicking in the padding or clicking without dragging leaves the arrow tool ready for another attempt. Selecting an arrow at the edge without dragging no longer shifts it.
+
+The Release archive produced version 0.1.0, build 2. The local ZIP passed its checksum check. The installed app matched the archive and passed strict signature verification. It has Hardened Runtime and both arm64 and x86_64 slices. It is ad hoc signed for local use. Intel execution, second-Mac installation, Developer ID signing and notarization remain outstanding.
+
+### Installed app checks
+
+The Debug and installed copies initially competed for the same shortcut and macOS associated screen access with the Debug build. Quitting both, resetting ShotFinish’s grant, and requesting permission directly from the installed app resolved this. Keep one copy running.
+
+With only the installed app running, a reversed drag captured 324 × 418 pixels. The editor applied Tide, a yellow 7 px arrow and green text. Undo and Redo restored the label color. Save and Copy produced the expected composition without selection handles. Preview’s clipboard image visually matched the 420 × 514 sRGB file, including 48 px padding per side.
+
+After a full quit and relaunch, a new capture inherited Tide, the yellow 7 px arrow style and green text. Undo and Redo started disabled. The reset controls restored the original Mist, red arrow and white text defaults. The local example is in the Phase 7 handoff folder.
+
 ## Phase 6 editor
 
 On 5 December 2026, all 22 tests passed on the Apple silicon Mac running macOS 15.0 with Xcode 16.2. This included 18 logic tests and four UI tests, with zero skips. The Release build passed local signature verification and contains arm64 and x86_64 slices. The Phase 6 run used an isolated app identifier. Live screen capture and clipboard export were not repeated in that run.

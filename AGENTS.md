@@ -20,7 +20,7 @@
 - Use ScreenCaptureKit for one full-resolution display still, then present an AppKit selection overlay on that display. Resolve the display from the pointer for the shortcut and from the menu's display for the menu command. Take the still after the menu dismisses and before the overlay appears. Exclude the pointer and, where supported, ShotFinish windows from the capture.
 - Keep display-to-pixel conversion in a pure function. Handle reversed drags, mixed display scales, and negative display origins. Clamp to the display and round outward to source pixel boundaries. Clean up the overlay and temporary still on Escape, capture failure, or a display configuration change.
 - Keep the cropped source immutable and annotations positioned relative to it. Use one composition renderer for the fitted preview, clipboard PNG, and saved PNG. Render output at the original crop resolution with padding measured in output pixels. Use a consistent SDR color space such as sRGB.
-- Keep captures and annotations in memory for the lifetime of the selection or editor session. Persist only app preferences such as the shortcut. Keep screenshot pixels and annotation text out of diagnostic logs. Capture, editing, and export work offline. Update the clipboard or write a file only on explicit user action.
+- Keep original captures and editable annotations in memory for the lifetime of the selection or editor session. Persist app preferences such as the shortcut. If the user opts in to Export History, keep up to 50 finished PNGs on this Mac after successful explicit copy or save actions. Keep screenshot pixels and annotation text out of diagnostic logs. Capture, editing, and export work offline.
 
 ## Brand assets
 
