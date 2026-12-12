@@ -23,7 +23,13 @@ final class EditorWindows: NSObject, NSWindowDelegate {
         window.isReleasedWhenClosed = false
         window.delegate = self
         let editor = EditorModel(image: image, window: window, defaults: defaults, exportHistory: exportHistory)
-        window.contentView = NSHostingView(rootView: ScreenshotEditor(editor: editor))
+        // Keep the resizable window's AppKit size limits independent of editor content.
+        let content = NSView(frame: window.contentLayoutRect)
+        let hostingView = NSHostingView(rootView: ScreenshotEditor(editor: editor))
+        hostingView.frame = content.bounds
+        hostingView.autoresizingMask = [.width, .height]
+        content.addSubview(hostingView)
+        window.contentView = content
         window.center()
         if let previous = NSApp.orderedWindows.first(where: { windows[$0] != nil }) {
             window.cascadeTopLeft(from: NSPoint(x: previous.frame.minX + 22, y: previous.frame.maxY - 22))

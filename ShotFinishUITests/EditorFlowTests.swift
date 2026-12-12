@@ -101,6 +101,42 @@ final class EditorFlowTests: XCTestCase {
         app.typeKey("z", modifierFlags: .command)
         XCTAssertFalse(editor.buttons["Undo"].isEnabled)
     }
+
+    @MainActor
+    func testCopyKeepsEditorLayoutStable() {
+        continueAfterFailure = false
+        let suite = UUID().uuidString
+        let preferences = "local.shotfinish.tests." + suite
+        defer { UserDefaults(suiteName: preferences)?.removePersistentDomain(forName: preferences) }
+        let board = NSPasteboard(name: .init(preferences))
+        defer { board.releaseGlobally() }
+
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-test-editors"]
+        app.launchEnvironment["SHOTFINISH_TEST_SUITE"] = suite
+        app.launch()
+        let editor = app.windows["ShotFinish 1"]
+        let image = editor.images["Styled screenshot"]
+        let copy = editor.buttons["Copy Image"]
+        let confirmation = editor.staticTexts["Image copied"]
+        XCTAssertTrue(image.waitForExistence(timeout: 10))
+        editor.buttons["Graphite"].click()
+        let windowFrame = editor.frame
+        let previewFrame = image.frame
+        let copyFrame = copy.frame
+
+        copy.click()
+        XCTAssertTrue(confirmation.waitForExistence(timeout: 5))
+        XCTAssertNotNil(board.data(forType: .png))
+        XCTAssertEqual(editor.frame, windowFrame)
+        XCTAssertEqual(image.frame, previewFrame)
+        XCTAssertEqual(copy.frame, copyFrame)
+
+        XCTAssertTrue(confirmation.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(editor.frame, windowFrame)
+        XCTAssertEqual(image.frame, previewFrame)
+        XCTAssertEqual(copy.frame, copyFrame)
+    }
 }
 
 extension EditorFlowTests {

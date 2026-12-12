@@ -1,5 +1,6 @@
+import AppKit
 import Carbon.HIToolbox
-import SwiftUI
+import Combine
 
 struct CaptureShortcut: Codable, Equatable {
     let key: UInt32
@@ -72,7 +73,7 @@ final class GlobalShortcut: ObservableObject {
             return noErr
         }, 1, &type, Unmanaged.passUnretained(self).toOpaque(), &handler)
         guard status == noErr else {
-            message = "Global shortcuts are unavailable. Use Capture Area in the menu bar."
+            message = "Global shortcuts are unavailable. You can still use Capture Area."
             return
         }
         apply(saved)
@@ -98,7 +99,7 @@ final class GlobalShortcut: ObservableObject {
         unregister()
         guard register(shortcut) else {
             if shortcut != saved { _ = register(saved) }
-            message = "\(shortcut.label) is unavailable. Choose another shortcut or use Capture Area in the menu bar."
+            message = "\(shortcut.label) is unavailable. Choose another shortcut or use Capture Area."
             return
         }
         saved = shortcut
@@ -139,32 +140,5 @@ final class GlobalShortcut: ObservableObject {
         unregister()
         if let handler { RemoveEventHandler(handler) }
         handler = nil
-    }
-}
-
-struct ShortcutSettings: View {
-    @ObservedObject var shortcut: GlobalShortcut
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Capture Area shortcut").font(.headline)
-            HStack {
-                Text(shortcut.recording ? "Press a shortcut…" : shortcut.active?.label ?? "Unavailable")
-                Spacer()
-                Button(shortcut.recording ? "Cancel" : "Record Shortcut") {
-                    if shortcut.recording { shortcut.cancelRecording() } else { shortcut.record() }
-                }
-            }
-            if let message = shortcut.message {
-                Text(message).fixedSize(horizontal: false, vertical: true)
-            }
-            Button("Restore Default (⌃⇧5)") { shortcut.apply(.initial) }
-        }
-        .frame(width: 320)
-        .padding(22)
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in
-            shortcut.cancelRecording()
-        }
-        .onDisappear { shortcut.cancelRecording() }
     }
 }

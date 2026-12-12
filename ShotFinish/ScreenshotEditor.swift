@@ -104,15 +104,9 @@ struct ScreenshotEditor: View {
                 .monospacedDigit()
                 .accessibilityLabel("Output size")
                 .accessibilityValue("\(editor.shot.width) by \(editor.shot.height) pixels")
-            if editor.exporting {
-                ProgressView().controlSize(.small)
-                Text("Exporting…")
-            } else if let confirmation = editor.confirmation {
-                Label(confirmation, systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-            } else {
-                Text(hint).lineLimit(1).foregroundStyle(.secondary)
+            Color.clear.overlay(alignment: .leading) {
+                exportStatus.lineLimit(1)
             }
-            Spacer()
             if let selected = editor.selected {
                 if case let .text(point, _) = selected.content {
                     Button("Edit Text…") { editor.editText(at: point, existing: selected) }
@@ -125,6 +119,20 @@ struct ScreenshotEditor: View {
         .frame(height: 42)
         .padding(.horizontal, 18)
         .background(.bar)
+    }
+
+    @ViewBuilder
+    private var exportStatus: some View {
+        if editor.exporting {
+            HStack(spacing: 12) {
+                ProgressView().controlSize(.small)
+                Text("Exporting…")
+            }
+        } else if let confirmation = editor.confirmation {
+            Label(confirmation, systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+        } else {
+            Text(hint).foregroundStyle(.secondary)
+        }
     }
 }
 

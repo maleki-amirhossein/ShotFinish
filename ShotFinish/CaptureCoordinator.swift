@@ -1,13 +1,14 @@
 import AppKit
+import Combine
 import OSLog
 import ScreenCaptureKit
 
 @MainActor
-final class CaptureCoordinator {
+final class CaptureCoordinator: ObservableObject {
     private let permission = ScreenCapturePermission()
     let editors: EditorWindows
     private let logger = Logger(subsystem: "local.shotfinish", category: "Capture")
-    private var requestID: UUID?
+    @Published private var requestID: UUID?
     private var overlay: SelectionPanel?
 
     init(exportHistory: ExportHistory, defaults: UserDefaults?) {

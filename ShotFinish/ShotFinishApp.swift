@@ -16,7 +16,7 @@ final class ShotFinishApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let shortcut = GlobalShortcut()
     private let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private var menuScreen: NSScreen?
-    private var settings: NSWindow?
+    private var launcherWindow: NSWindow?
     private var historyWindow: NSWindow?
 
     override init() {
@@ -134,16 +134,26 @@ final class ShotFinishApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func showSettings() {
-        if settings == nil {
-            let window = NSWindow(contentViewController: NSHostingController(rootView: ShortcutSettings(shortcut: shortcut)))
-            window.title = "ShotFinish Settings"
+        if launcherWindow == nil {
+            let launcher = CaptureLauncher(shortcut: shortcut, capture: capture) { [weak self] in
+                self?.captureFromLauncher()
+            }
+            let window = NSWindow(contentViewController: NSHostingController(rootView: launcher))
+            window.title = "ShotFinish"
             window.styleMask = [.titled, .closable]
             window.isReleasedWhenClosed = false
             window.center()
-            settings = window
+            launcherWindow = window
         }
         NSApp.activate()
-        settings?.makeKeyAndOrderFront(nil)
+        launcherWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    private func captureFromLauncher() {
+        guard !capture.isBusy else { return }
+        let screen = launcherWindow?.screen ?? NSScreen.underPointer
+        launcherWindow?.orderOut(nil)
+        capture.request(on: screen)
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
